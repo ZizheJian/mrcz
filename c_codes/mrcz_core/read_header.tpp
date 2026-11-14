@@ -72,74 +72,38 @@ namespace mrcz
 
         //////// 生成all_fields_in_file,fields_to_process，并计算每个field在源文件中的起始和结束地址 ////////
         uint64_t last_field_end_address=136+header.file_element_num*4;
+        // 坐标X和速度U是矢量，各分量按element交错存放在同一块里，所以各分量的起止地址相同
+        auto add_field_block=[&](vector<string> names)
+        {
+            for (auto &name:names)
+            {
+                all_fields_in_file.push_back(name);
+                field_begin_address[name]=last_field_end_address;
+            }
+            last_field_end_address+=header.file_element_num*header.element_size*header.word_size*names.size();
+            for (auto &name:names)
+                field_end_address[name]=last_field_end_address;
+        };
+        vector<string> coordinate_names={"X","Y","Z"},velocity_names={"UX","UY","UZ"};
+        coordinate_names.resize(header.nekrs_space_dimension);
+        velocity_names.resize(header.nekrs_space_dimension);
         for (uint32_t i=0;i<header.variables.size();i++)
         {
             char c=header.variables[i];
             if (c=='X')
-            {
-                all_fields_in_file.push_back("X");
-                field_begin_address["X"]=last_field_end_address;
-                if (header.nekrs_space_dimension>=2)
-                    field_begin_address["Y"]=last_field_end_address;
-                if (header.nekrs_space_dimension==3)
-                    field_begin_address["Z"]=last_field_end_address;
-                last_field_end_address+=header.file_element_num*header.element_size*header.word_size*header.nekrs_space_dimension;
-                field_end_address["X"]=last_field_end_address;
-                if (header.nekrs_space_dimension>=2)
-                    field_end_address["Y"]=last_field_end_address;
-                if (header.nekrs_space_dimension==3)
-                    field_end_address["Z"]=last_field_end_address;
-            }
+                add_field_block(coordinate_names);
             else if (c=='U')
-            {
-                all_fields_in_file.push_back("UX");
-                field_begin_address["UX"]=last_field_end_address;
-                if (header.nekrs_space_dimension>=2)
-                {
-                    all_fields_in_file.push_back("UY");
-                    field_begin_address["UY"]=last_field_end_address;
-                }
-                if (header.nekrs_space_dimension==3)
-                {
-                    all_fields_in_file.push_back("UZ");
-                    field_begin_address["UZ"]=last_field_end_address;
-                }
-                last_field_end_address+=header.file_element_num*header.element_size*header.word_size*header.nekrs_space_dimension;
-                field_end_address["UX"]=last_field_end_address;
-                if (header.nekrs_space_dimension>=2)
-                    field_end_address["UY"]=last_field_end_address;
-                if (header.nekrs_space_dimension==3)
-                    field_end_address["UZ"]=last_field_end_address;
-            }
-            else if (c=='P')
-            {
-                all_fields_in_file.push_back("P");
-                field_begin_address["P"]=last_field_end_address;
-                last_field_end_address+=header.file_element_num*header.element_size*header.word_size;
-                field_end_address["P"]=last_field_end_address;
-            }
-            else if (c=='T')
-            {
-                all_fields_in_file.push_back("T");
-                field_begin_address["T"]=last_field_end_address;
-                last_field_end_address+=header.file_element_num*header.element_size*header.word_size;
-                field_end_address["T"]=last_field_end_address;
-            }
+                add_field_block(velocity_names);
+            else if (c=='P' or c=='T')
+                add_field_block({string(1,c)});
             else if (c=='S')
             {
                 for (uint32_t j=0;j<header.passive_scalar_num;j++)
-                {
-                    if (j<10)
-                        all_fields_in_file.push_back("S0"+to_string(j));
-                    else
-                        all_fields_in_file.push_back("S"+to_string(j));
-                    field_begin_address[all_fields_in_file.back()]=last_field_end_address;
-                    last_field_end_address+=header.file_element_num*header.element_size*header.word_size;
-                    field_end_address[all_fields_in_file.back()]=last_field_end_address;
-                }
+                    add_field_block({j<10?"S0"+to_string(j):"S"+to_string(j)});
                 i+=2;
             }
         }
+        header.nekrs_data_end_address=last_field_end_address;
         if (all_fields_to_process)
             fields_to_process=all_fields_in_file;
         
@@ -203,14 +167,6 @@ namespace mrcz
             if (last_line.rfind("DofNum=",0)==0)
                 header.dof_num=stoll(last_line.substr(7));
             header.original_header=header.original_header.substr(0,last2n+1);
-            ofstream dummy_decompressed_file(data_path+"."+method+".bin");
-            dummy_decompressed_file.write(header.original_header.c_str(),header.original_header.size());
-            dummy_decompressed_file.put('\n');
-            for (uint64_t i=0;i<header.dof_num;i++)
-            {
-                string s=to_string(i)+"\n";
-                dummy_decompressed_file.write(s.c_str(),s.size());
-            }
         }
         //////// 读取mfem的一些信息 ////////
         ifstream mesh_f(mesh_path);
@@ -222,12 +178,12 @@ namespace mrcz
         header.word_size=sizeof(mfem::real_t);
         printf("header.word_size=sizeof(mfem::real_t)=%d\n",header.word_size);
         uint32_t order=fe->GetOrder();
-        int geomerty=mesh.GetElementBaseGeometry(0);
-        if (geomerty==mfem::Geometry::SEGMENT)
+        int geometry=mesh.GetElementBaseGeometry(0);
+        if (geometry==mfem::Geometry::SEGMENT)
             header.c_element_shape={order+1,1,1};
-        else if (geomerty==mfem::Geometry::SQUARE)
+        else if (geometry==mfem::Geometry::SQUARE)
             header.c_element_shape={order+1,order+1,1};
-        else if (geomerty==mfem::Geometry::CUBE)
+        else if (geometry==mfem::Geometry::CUBE)
             header.c_element_shape={order+1,order+1,order+1};
         else
             throw runtime_error("不支持的element形状");
@@ -269,13 +225,14 @@ namespace mrcz
         else
             header_path=data_path+"_header.mrcz";
         //////// 读取header文件 ////////
-        header.header_doc=new tinyxml2::XMLDocument();
-        header.header_doc->LoadFile(header_path.c_str());
-        auto *UnstructuredGrid_node=header.header_doc->FirstChildElement("VTKFile")->FirstChildElement("UnstructuredGrid");
-        auto *Piece_node=UnstructuredGrid_node->FirstChildElement("Piece");
+        header.header_doc=make_shared<tinyxml2::XMLDocument>();
+        if (header.header_doc->LoadFile(header_path.c_str())!=tinyxml2::XML_SUCCESS)
+            throw runtime_error("无法读取VTU文件: "+header_path);
+        auto *Piece_node=nektarpp_first_piece(*header.header_doc);
         uint32_t num_cells=0;
         Piece_node->QueryUnsignedAttribute("NumberOfPoints",&header.element_size);
         Piece_node->QueryUnsignedAttribute("NumberOfCells",&num_cells);
+        // 根据点数和cell数判断element是2D还是3D：每边a个点的element有(a-1)^2或(a-1)^3个cell
         double a_dim2=pow(static_cast<double>(header.element_size),1.0/2);
         double a_dim3=pow(static_cast<double>(header.element_size),1.0/3);
         double ratio_dim2=abs(log((a_dim2-1)*(a_dim2-1)/num_cells));
@@ -285,32 +242,30 @@ namespace mrcz
         else
             header.file_element_shape={static_cast<uint32_t>(round(a_dim3)),static_cast<uint32_t>(round(a_dim3)),static_cast<uint32_t>(round(a_dim3))};
         header.c_element_shape={header.file_element_shape[2],header.file_element_shape[1],header.file_element_shape[0]};
+        //////// 生成all_fields_in_file，word size取所有field中最大的 ////////
+        header.word_size=0;
         auto *PointData_node=Piece_node->FirstChildElement("PointData");
         for (auto *DataArray_node=PointData_node->FirstChildElement("DataArray");DataArray_node;DataArray_node=DataArray_node->NextSiblingElement("DataArray"))
         {
             string data_type=DataArray_node->Attribute("type");
-            header.word_size=0;
-            if ((data_type=="Float32") && (header.word_size<4))
-                header.word_size=4;
-            else if ((data_type=="Float64") && (header.word_size<8))
-                header.word_size=8;
+            if (data_type=="Float32")
+                header.word_size=max<uint8_t>(header.word_size,4);
+            else if (data_type=="Float64")
+                header.word_size=max<uint8_t>(header.word_size,8);
+            else
+                throw runtime_error("不支持的VTU数据类型: "+data_type);
             string data_name=DataArray_node->Attribute("Name");
-            if (header.variables.find(data_name)==string::npos)
-                header.variables+=data_name;
+            if (find(all_fields_in_file.begin(),all_fields_in_file.end(),data_name)==all_fields_in_file.end())
+                all_fields_in_file.push_back(data_name);
         }
+        //////// 去掉数值，只保留VTU结构，解压时再把数值填回去 ////////
         header.file_element_num=0;
-        for (Piece_node=UnstructuredGrid_node->FirstChildElement("Piece");Piece_node;Piece_node=Piece_node->NextSiblingElement("Piece"))
+        for (;Piece_node;Piece_node=Piece_node->NextSiblingElement("Piece"))
         {
             PointData_node=Piece_node->FirstChildElement("PointData");
             for (auto *DataArray_node=PointData_node->FirstChildElement("DataArray");DataArray_node;DataArray_node=DataArray_node->NextSiblingElement("DataArray"))
                 DataArray_node->DeleteChildren();
             header.file_element_num++;
-        }
-        //////// 生成all_fields_in_file,fields_to_process ////////
-        for (uint32_t i=0;i<header.variables.size();i++)
-        {
-            char c=header.variables[i];
-            all_fields_in_file.push_back(string(1,c));
         }
         if (all_fields_to_process)
             fields_to_process=all_fields_in_file;

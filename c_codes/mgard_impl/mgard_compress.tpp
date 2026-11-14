@@ -33,28 +33,19 @@ inline bool mgard_is_4d(const string &method)
     return method=="MGARD-4D" or method=="MGARD-4D-GLL";
 }
 
+// element内的维度使用reference element [-1,1]上的节点坐标，element-index维度使用[0,1]上的均匀坐标
 template<typename T>
 vector<T> make_mgard_axis_coordinates(uint32_t n,const string &grid_assumption)
 {
     vector<T> coordinates;
-    if(n==1)
-        coordinates={T(0)};
-    else if(grid_assumption=="GLL")
-        coordinates=mrcz::compute_GLL_nodes<T>(n);
-    else if(grid_assumption=="chebyshev")
+    if(grid_assumption=="element-index")
     {
         coordinates.resize(n);
         for(uint32_t i=0;i<n;i++)
-            coordinates[i]=-cos(acos(T(-1))*i/(n-1));
-    }
-    else if(grid_assumption=="uniform")
-    {
-        coordinates.resize(n);
-        for(uint32_t i=0;i<n;i++)
-            coordinates[i]=T(i)/(n-1);
+            coordinates[i]=n==1?T(0):T(i)/(n-1);
     }
     else
-        throw runtime_error("MGARD不支持的grid assumption: "+grid_assumption);
+        coordinates=mrcz::compute_grid_nodes<T>(n,grid_assumption);
     if constexpr(is_same_v<T,double>)
         for(auto &coordinate:coordinates)
             coordinate=static_cast<double>(static_cast<float>(coordinate));
@@ -87,7 +78,7 @@ mgard_api_grid<T> make_mgard_api_grid(mrcz::param_class<T> &params,mrcz::partiti
         if(!mgard_is_per_element(method) and !mgard_is_4d(method))
             throw runtime_error(method+"融合了逻辑维度，不能使用显式"+grid_assumption+"坐标");
         if(mgard_is_4d(method))
-            raw_coords.push_back(make_mgard_axis_coordinates<T>(partition.element_num,"uniform"));
+            raw_coords.push_back(make_mgard_axis_coordinates<T>(partition.element_num,"element-index"));
         for(uint32_t dim=0;dim<3;dim++)
             raw_coords.push_back(make_mgard_axis_coordinates<T>(header.c_element_shape[dim],grid_assumption));
         if(raw_coords.size()!=raw_shape.size())

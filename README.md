@@ -102,7 +102,7 @@ install/bin/mrcz_compress -format nekrs -i third_party/pySEMTools/examples/data/
 install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/data/mixlay0.f00001 -fields '[UX,P]' -M REL 1e-4 -method FDWZ -max-cpus 8
 ```
 
-Each compressed field is written to `<input>_<field>.<method>`, together with the metadata files `<input>_header.mrcz` and `<input>_element_map.mrcz`. The decompressor writes the reconstructed data to `<input>.<method>.bin` and reports the compression ratio, bit rate, maximum error, and PSNR. Both tools accept the same options:
+Each compressed field is written to `<input>_<field>.<method>`, together with the metadata files `<input>_header.mrcz` and `<input>_element_map.mrcz`. The decompressor reports the compression ratio, bit rate, maximum error, and PSNR. When all fields and all elements are decompressed, it also writes `<input>.<method>.bin`, a file in the same format as the input. Both tools accept the same options:
 
 | Option | Meaning |
 |---|---|
@@ -116,6 +116,8 @@ Each compressed field is written to `<input>_<field>.<method>`, together with th
 | `-max-cpus N` | Number of OpenMP threads |
 | `-partition-num N` | Number of independently compressed partitions |
 | `-reconstructed-output PATH` | Writes the reconstructed field during decompression |
+
+`MRCZ` and `FDWZ` use fixed configurations. Tuning and analysis options, such as `-transform`, `-fdwz-huffman-tree-num`, and `-analyze-fdwz-tree-distributions`, apply only to `MRCZ-ablation` and `FDWZ-ablation` and are listed in `c_codes/mrcz_core/parse_compress_args.hpp`. Passing them with `MRCZ` or `FDWZ` is an error.
 
 ### Experiment Driver
 

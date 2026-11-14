@@ -83,7 +83,7 @@ namespace mrcz
             {
                 printf("Field= %s\n",field.c_str());
                 params.data.resize(params.element_num_to_process*params.header.element_size);
-                ::read_data(params,field);
+                read_data(params,field);
 
                 T global_min=params.data[0];
                 T global_max=params.data[0];
@@ -101,49 +101,23 @@ namespace mrcz
                 }
                 params.data_range_min[field]=global_min;
                 params.data_range_max[field]=global_max;
-                T data_range=global_max-global_min;
-                if (params.eb_mode=="ABS")
-                {
-                    params.abs_eb[field]=params.input_eb;
-                    params.rel_eb[field]=params.input_eb/data_range;
-                }
-                else
-                {
-                    params.rel_eb[field]=params.input_eb;
-                    params.abs_eb[field]=params.input_eb*data_range;
-                }
+                params.set_error_bounds(field,global_max-global_min);
                 printf("Data range: [%f, %f], abs_eb=%e, rel_eb=%e\n",global_min,global_max,params.abs_eb[field],params.rel_eb[field]);
 
+                // float数据在误差界很小时用double计算，避免float的舍入误差超过误差界
+                bool use_double=is_same_v<T,double> or params.compute_precision=="double" or (params.compute_precision=="auto" and params.rel_eb[field]<1e-4);
+                printf("Compute precision= %s\n",use_double?"double":"float");
                 if constexpr (is_same_v<T,float>)
-                {
-                    bool use_double=params.compute_precision=="double" or (params.compute_precision=="auto" and params.rel_eb[field]<1e-4);
-                    printf("Compute precision= %s\n",use_double ? "double":"float");
                     if (use_double)
                     {
                         param_class<double> double_params(params,"data");
-                        if (double_params.eb_mode=="ABS")
-                        {
-                            double_params.abs_eb[field]=double_params.input_eb;
-                            double_params.rel_eb[field]=double_params.input_eb/(double_params.data_range_max[field]-double_params.data_range_min[field]);
-                        }
-                        else
-                        {
-                            double_params.rel_eb[field]=double_params.input_eb;
-                            double_params.abs_eb[field]=double_params.input_eb*(double_params.data_range_max[field]-double_params.data_range_min[field]);
-                        }
+                        double_params.set_error_bounds(field,double_params.data_range_max[field]-double_params.data_range_min[field]);
                         params.data.clear();
                         params.data.shrink_to_fit();
                         compress_field_and_write(double_params,field,backend);
+                        continue;
                     }
-                    else
-                        compress_field_and_write(params,field,backend);
-                }
-                else
-                {
-                    printf("Compute precision= double\n");
-                    compress_field_and_write(params,field,backend);
-                }
-
+                compress_field_and_write(params,field,backend);
                 params.data.clear();
                 params.data.shrink_to_fit();
             }
@@ -155,6 +129,7 @@ namespace mrcz
             validate_common_params(params);
             params.all_fields_to_process=params.fields_to_process.empty();
             params.read_header("compress");
+            validate_fields_in_file(params);
             params.default_init();
             params.save_header_and_element_map("compress");
             params.max_cpus=get_max_cpus(static_cast<int>(min<uint64_t>(params.max_cpus,params.element_num_to_process)));
@@ -183,6 +158,24 @@ namespace mrcz
         }
     }
 
+    namespace detail
+    {
+        template<bool measure_phase_time,typename T>
+        void compress_core_field(param_class<T> &params,const string &field)
+        {
+            if (params.method=="MRCZ")
+                params.template compress_mrcz<measure_phase_time,false>(field);
+            else if (params.method=="MRCZ-ablation")
+                params.template compress_mrcz<measure_phase_time,true>(field);
+            else if (params.method=="FDWZ")
+                params.template compress_fdwz<measure_phase_time,false>(field);
+            else if (params.method=="FDWZ-ablation")
+                params.template compress_fdwz<measure_phase_time,true>(field);
+            else
+                throw runtime_error("未知的core压缩方法: "+params.method);
+        }
+    }
+
     namespace core
     {
         template<typename T>
@@ -190,43 +183,13 @@ namespace mrcz
         {
             if (params.method.empty())
                 params.method="MRCZ";
-            if (params.method=="MRCZ")
-            {
-                params.grid_assumption="GLL";
-                params.transform="DChT";
-                params.coeff_eb_scale=0.05;
-                params.if_coefficient_transpose=true;
-                params.if_tiled_coefficient_transpose=true;
-            }
-            else if (params.method=="FDWZ" or params.method=="FDWZ-ablation")
-                params.grid_assumption="GLL";
+            validate_core_method_params(params);
             auto backend=[]<typename U>(param_class<U> &backend_params,string field)
             {
-                if (backend_params.method=="MRCZ")
-                {
-                    if (backend_params.if_measure_phase_time)
-                        backend_params.template compress_mrcz<true,false>(field);
-                    else
-                        backend_params.template compress_mrcz<false,false>(field);
-                }
-                else if (backend_params.method=="MRCZ-ablation")
-                    backend_params.template compress_mrcz<false,true>(field);
-                else if (backend_params.method=="FDWZ")
-                {
-                    if(backend_params.if_measure_phase_time)
-                        backend_params.template compress_fdwz<true,false>(field);
-                    else
-                        backend_params.template compress_fdwz<false,false>(field);
-                }
-                else if (backend_params.method=="FDWZ-ablation")
-                {
-                    if(backend_params.if_measure_phase_time)
-                        backend_params.template compress_fdwz<true,true>(field);
-                    else
-                        backend_params.template compress_fdwz<false,true>(field);
-                }
+                if (backend_params.if_measure_phase_time)
+                    detail::compress_core_field<true>(backend_params,field);
                 else
-                    throw runtime_error("未知的core压缩方法: "+backend_params.method);
+                    detail::compress_core_field<false>(backend_params,field);
             };
             detail::compress_file_with_backend(params,backend);
         }

@@ -13,6 +13,8 @@
 #include <limits>
 #include <algorithm>
 #include <bit>
+#include <memory>
+#include <numeric>
 #include "huffman.hpp"
 #include "fast_huffman.hpp"
 #include <zstd.h>
@@ -38,9 +40,10 @@ namespace mrcz
             uint32_t passive_scalar_num;
 
             char endian_mode; // '<'表示小端，'>'表示大端
+            uint64_t nekrs_data_end_address=0; //NekRS文件中最后一个field的结束位置，之后是3D文件的element最小值和最大值
 
             uint64_t dof_num=0; //mfem格式中gf文件内dof的总数
-            tinyxml2::XMLDocument *header_doc;//用于存储nektar++生成的vtu文件
+            shared_ptr<tinyxml2::XMLDocument> header_doc; //nektar++的VTU结构（去掉了数值），解压时把数值填回去
     };
 
     class partition_class
@@ -55,6 +58,8 @@ namespace mrcz
 
     template<typename T>
     vector<T> compute_GLL_nodes(uint32_t n);
+    template<typename T>
+    vector<T> compute_grid_nodes(uint32_t n,const string &grid_assumption);
 
     template<typename T> // 表示压缩时使用的类型，可能和原始数据类型不同
     class param_class
@@ -114,8 +119,9 @@ namespace mrcz
             int max_cpus=128;
             uint64_t partition_num=0; //0表示压缩时沿用max_cpus；解压时从bitstream读取
 
+            // x[dim]是第dim维的节点坐标。inv_L[dim]的第i行是第i个基函数在各节点上的值，用于逆变换（系数到数值）；L[dim]是它的逆矩阵，用于正变换
             vector<vector<T>> x;
-            vector<vector<T>> L,neg_L;
+            vector<vector<T>> L,inv_L;
 
             vector<T> simple_invert_matrix(vector<T>& A,uint32_t n);
             void read_header(string task);
@@ -126,8 +132,6 @@ namespace mrcz
             void save_header_and_element_map_nekrs(string task);
             void save_header_and_element_map_mfem(string task);
             void save_header_and_element_map_nektarpp(string task);
-            void save_tail_metadata_compress();
-            void save_tail_metadata_decompress();
 
             // 压缩器入口
             template<bool measure_phase_time,bool ablation>
@@ -143,7 +147,7 @@ namespace mrcz
             void forward_transform(vector<T> &temp_element1,vector<T> &temp_element2,T *element,uint32_t n0,uint32_t n1,uint32_t n2,uint32_t n12,uint32_t n012,
                 vector<T> &L0,vector<T> &L1,vector<T> &L2);
             void inverse_transform(vector<T> &temp_element1,vector<T> &temp_element2,uint32_t n0,uint32_t n1,uint32_t n2,uint32_t n12,uint32_t n012,
-                vector<T> &neg_L0,vector<T> &neg_L1,vector<T> &neg_L2);
+                vector<T> &inv_L0,vector<T> &inv_L1,vector<T> &inv_L2);
 
             // MRCZ coefficient QB无损编解码
             template<bool ablation>
@@ -151,11 +155,24 @@ namespace mrcz
             template<bool ablation>
             void lossless_decompress_coeff_qb(uint64_t begin_index,uint64_t end_index,int32_t *coeff_qb,const unsigned char *&huffman_bs,uint32_t n012);
 
-            // 通用量化
-            void quantize_and_overwrite(T &x,int32_t &y,T eb,T inv_2_eb);
+            // MRCZ量化
             void quantize_and_overwrite_array(T *data,int32_t *qb,uint32_t size,T eb,T inv_2_eb);
-            void quantize_and_overwrite_err(T &pred,T &truth,int32_t &qb,T eb,T inv_2_eb);
-            void quantize_array(T *pred,T *truth,int32_t *qb,uint32_t size,T eb,T inv_2_eb);
+            void quantize_array(T *pred,T *truth,int32_t *qb,uint32_t size,T inv_2_eb);
+
+            // 由输入误差（ABS或REL）和field的值域，计算这个field的绝对误差和相对误差
+            void set_error_bounds(const string &field,T data_range)
+            {
+                if (eb_mode=="ABS")
+                {
+                    abs_eb[field]=input_eb;
+                    rel_eb[field]=input_eb/data_range;
+                }
+                else
+                {
+                    rel_eb[field]=input_eb;
+                    abs_eb[field]=input_eb*data_range;
+                }
+            }
 
             void default_init()
             {
@@ -172,22 +189,11 @@ namespace mrcz
 
                 x.assign(3,{});
                 L.assign(3,{});
-                neg_L.assign(3,{});
+                inv_L.assign(3,{});
                 for (int dim=0;dim<3;dim++)
                 {
                     uint32_t n=header.c_element_shape[dim];
-                    if (n==0)
-                        throw runtime_error("element的每个维度都必须至少包含1个点");
-                    if (n==1)
-                        x[dim]={0};
-                    else if (grid_assumption=="GLL")
-                        x[dim]=compute_GLL_nodes<T>(n);
-                    else if (grid_assumption=="chebyshev")
-                        for (uint32_t i=0;i<n;i++)
-                            x[dim].push_back(-cos(M_PI*i/(n-1)));
-                    else if (grid_assumption=="uniform")
-                        for (uint32_t i=0;i<n;i++)
-                            x[dim].push_back(2.0*i/(n-1)-1);
+                    x[dim]=compute_grid_nodes<T>(n,grid_assumption);
 
                     T pi=acos(T(-1));
                     for (uint32_t i=0;i<n;i++)
@@ -196,34 +202,34 @@ namespace mrcz
                         {
                             if (i==0)
                                 for (uint32_t j=0;j<n;j++)
-                                    neg_L[dim].push_back(1);
+                                    inv_L[dim].push_back(1);
                             else if (i==1)
                                 for (uint32_t j=0;j<n;j++)
-                                    neg_L[dim].push_back(x[dim][j]);
+                                    inv_L[dim].push_back(x[dim][j]);
                             else
                                 for (uint32_t j=0;j<n;j++)
-                                    neg_L[dim].push_back(((2*i-1)*x[dim][j]*neg_L[dim][(i-1)*n+j]-(i-1)*neg_L[dim][(i-2)*n+j])/i);
+                                    inv_L[dim].push_back(((2*i-1)*x[dim][j]*inv_L[dim][(i-1)*n+j]-(i-1)*inv_L[dim][(i-2)*n+j])/i);
                         }
                         else if (transform=="DChT")
                         {
                             if (i==0)
                                 for (uint32_t j=0;j<n;j++)
-                                    neg_L[dim].push_back(1);
+                                    inv_L[dim].push_back(1);
                             else if (i==1)
                                 for (uint32_t j=0;j<n;j++)
-                                    neg_L[dim].push_back(x[dim][j]);
+                                    inv_L[dim].push_back(x[dim][j]);
                             else
                                 for (uint32_t j=0;j<n;j++)
-                                    neg_L[dim].push_back(2*x[dim][j]*neg_L[dim][(i-1)*n+j]-neg_L[dim][(i-2)*n+j]);
+                                    inv_L[dim].push_back(2*x[dim][j]*inv_L[dim][(i-1)*n+j]-inv_L[dim][(i-2)*n+j]);
                         }
                         else if (transform=="DST")
                             for(uint32_t j=0;j<n;j++)
-                                neg_L[dim].push_back((T(2)/(n+1))*sin(pi*(i+1)*(j+1)/(n+1)));
+                                inv_L[dim].push_back((T(2)/(n+1))*sin(pi*(i+1)*(j+1)/(n+1)));
                         else if (transform=="DCT")
                             for(uint32_t j=0;j<n;j++)
-                                neg_L[dim].push_back(cos(pi*i*(x[dim][j]+1)/2));
+                                inv_L[dim].push_back(cos(pi*i*(x[dim][j]+1)/2));
                     }
-                    L[dim]=simple_invert_matrix(neg_L[dim],n);
+                    L[dim]=simple_invert_matrix(inv_L[dim],n);
                 }
             }
 
@@ -282,8 +288,6 @@ namespace mrcz
                 element_num_to_process=other.element_num_to_process;
                 if (data_to_copy=="data")
                     data.assign(other.data.begin(),other.data.end());
-                else if (data_to_copy=="decompressed_data")
-                    decompressed_data.assign(other.decompressed_data.begin(),other.decompressed_data.end());
                 else if (!data_to_copy.empty())
                     throw runtime_error("不支持的data_to_copy: "+data_to_copy);
 
@@ -310,9 +314,9 @@ namespace mrcz
 #include "mrcz_decompress.tpp"
 #include "gll_nodes.tpp"
 #include "quantize.tpp"
+#include "read_and_write_data.tpp"
 #include "read_header.tpp"
 #include "save_header_and_element_map.tpp"
-#include "save_tail_metadata.tpp"
 #include "simple_matrix_tools.tpp"
 #include "compress.tpp"
 #include "decompress.tpp"

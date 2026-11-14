@@ -73,4 +73,26 @@ namespace mrcz
         }
         return x;
     }
+
+    // reference element [-1,1]上n个节点的坐标，n为1时只有0一个点
+    template<typename T>
+    vector<T> compute_grid_nodes(uint32_t n,const string &grid_assumption)
+    {
+        if (n==0)
+            throw runtime_error("element的每个维度都必须至少包含1个点");
+        if (n==1)
+            return {0};
+        vector<T> x;
+        if (grid_assumption=="GLL")
+            x=compute_GLL_nodes<T>(n);
+        else if (grid_assumption=="chebyshev")
+            for (uint32_t i=0;i<n;i++)
+                x.push_back(-cos(M_PI*i/(n-1)));
+        else if (grid_assumption=="uniform")
+            for (uint32_t i=0;i<n;i++)
+                x.push_back(2.0*i/(n-1)-1);
+        else
+            throw runtime_error("不支持的grid assumption: "+grid_assumption);
+        return x;
+    }
 }

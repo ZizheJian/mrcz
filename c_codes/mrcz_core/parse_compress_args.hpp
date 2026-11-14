@@ -192,6 +192,24 @@ namespace mrcz
                     throw runtime_error("缺少-analyze-fdwz-prediction-locality参数后的布尔值");
                 params.if_analyze_fdwz_prediction_locality=parse_bool(argv[++i],"-analyze-fdwz-prediction-locality");
             }
+            else if (string(argv[i])=="-analyze-fdwz-tree-distributions")
+            {
+                if (i+1>=argc)
+                    throw runtime_error("缺少-analyze-fdwz-tree-distributions参数后的布尔值");
+                params.if_analyze_fdwz_tree_distributions=parse_bool(argv[++i],"-analyze-fdwz-tree-distributions");
+            }
+            else if (string(argv[i])=="-fdwz-tree-qb-distribution-path")
+            {
+                if (i+1>=argc)
+                    throw runtime_error("缺少-fdwz-tree-qb-distribution-path参数后的文件路径");
+                params.fdwz_tree_qb_distribution_path=argv[++i];
+            }
+            else if (string(argv[i])=="-fdwz-tree-prediction-error-distribution-path")
+            {
+                if (i+1>=argc)
+                    throw runtime_error("缺少-fdwz-tree-prediction-error-distribution-path参数后的文件路径");
+                params.fdwz_tree_prediction_error_distribution_path=argv[++i];
+            }
             else if (string(argv[i])=="-compute-precision")
             {
                 if (i+1>=argc)

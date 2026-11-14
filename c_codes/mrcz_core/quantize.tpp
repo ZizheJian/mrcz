@@ -2,27 +2,7 @@
 
 namespace mrcz
 {
-    template<typename T>
-    inline void param_class<T>::quantize_and_overwrite(T &data,int32_t &qb,T eb,T inv_2_eb)
-    {
-        qb=static_cast<int32_t>(round(data*inv_2_eb));
-        data=qb*2*eb;
-    }
-
-    template<typename T>
-    inline void param_class<T>::quantize_and_overwrite_err(T &pred,T &truth,int32_t &qb,T eb,T inv_2_eb)
-    {
-        qb=static_cast<int32_t>(round((pred-truth)*inv_2_eb));
-        truth=pred-qb*2*eb;
-    }
-
-    template<typename T>
-    inline void param_class<T>::quantize_array(T *pred,T *truth,int32_t *qb,uint32_t size,T eb,T inv_2_eb)
-    {
-        for (uint32_t i=0;i<size;i++)
-            qb[i]=static_cast<int32_t>(round((pred[i]-truth[i])*inv_2_eb));
-    }
-
+    // 量化系数：qb=round(data/(2*eb))，并把data替换成量化后的值qb*2*eb
     template<typename T>
     inline void param_class<T>::quantize_and_overwrite_array(T *data,int32_t *qb,uint32_t size,T eb,T inv_2_eb)
     {
@@ -33,4 +13,11 @@ namespace mrcz
         }
     }
 
+    // 量化残差：qb=round((pred-truth)/(2*eb))
+    template<typename T>
+    inline void param_class<T>::quantize_array(T *pred,T *truth,int32_t *qb,uint32_t size,T inv_2_eb)
+    {
+        for (uint32_t i=0;i<size;i++)
+            qb[i]=static_cast<int32_t>(round((pred[i]-truth[i])*inv_2_eb));
+    }
 }

@@ -69,17 +69,7 @@ namespace mrcz
                 compressed_file.close();
                 printf("Max CPUs= %d, partition num= %lu\n",params.max_cpus,params.partition_num);
 
-                T data_range=params.data_range_max[field]-params.data_range_min[field];
-                if (params.eb_mode=="ABS")
-                {
-                    params.abs_eb[field]=params.input_eb;
-                    params.rel_eb[field]=params.input_eb/data_range;
-                }
-                else
-                {
-                    params.rel_eb[field]=params.input_eb;
-                    params.abs_eb[field]=params.input_eb*data_range;
-                }
+                params.set_error_bounds(field,params.data_range_max[field]-params.data_range_min[field]);
                 printf("params.method= %s\n",params.method.c_str());
                 backend(params,field);
                 for (auto &partition:params.partitions)
@@ -91,21 +81,10 @@ namespace mrcz
             else
                 throw runtime_error("不支持的constant flag: "+to_string(constant_flag));
 
-            if (params.fields_to_process.size()!=params.all_fields_in_file.size() or
-                params.header.file_element_num!=params.element_num_to_process)
-                printf("没有选择全部的field，或者没有选择全部的element进行解压，不生成解压文件\n");
-            else if constexpr (is_same_v<T,double>)
-            {
-                if (params.header.word_size==4)
-                {
-                    param_class<float> float_params(params,"decompressed_data");
-                    write_data(float_params,field);
-                }
-                else
-                    write_data(params,field);
-            }
-            else
+            if (writes_decompressed_file(params))
                 write_data(params,field);
+            else
+                printf("没有选择全部的field，或者没有选择全部的element进行解压，不生成解压文件\n");
 
             if (!params.reconstructed_output_path.empty())
             {
@@ -115,18 +94,7 @@ namespace mrcz
                 ofstream reconstructed_file(output_path,ios::binary);
                 if (!reconstructed_file)
                     throw runtime_error("无法创建重建字段文件: "+output_path);
-                if constexpr (is_same_v<T,double>)
-                {
-                    if (params.header.word_size==4)
-                    {
-                        vector<float> float_data(params.decompressed_data.begin(),params.decompressed_data.end());
-                        reconstructed_file.write(reinterpret_cast<const char*>(float_data.data()),float_data.size()*sizeof(float));
-                    }
-                    else
-                        reconstructed_file.write(reinterpret_cast<const char*>(params.decompressed_data.data()),params.decompressed_data.size()*sizeof(T));
-                }
-                else
-                    reconstructed_file.write(reinterpret_cast<const char*>(params.decompressed_data.data()),params.decompressed_data.size()*sizeof(T));
+                write_values(reconstructed_file,params.decompressed_data.data(),params.decompressed_data.size(),params.header.word_size);
                 if (!reconstructed_file)
                     throw runtime_error("写入重建字段文件失败: "+output_path);
                 reconstructed_file.close();
@@ -137,44 +105,15 @@ namespace mrcz
             if (original_file)
             {
                 original_file.close();
-                uint64_t value_num=params.element_num_to_process*params.header.element_size;
-                if constexpr (is_same_v<T,double>)
-                {
-                    if (params.header.word_size==4)
-                    {
-                        param_class<float> float_params(params);
-                        float_params.data.resize(value_num);
-                        ::read_data(float_params,field);
-                        params.data.assign(float_params.data.begin(),float_params.data.end());
-                    }
-                    else
-                    {
-                        params.data.resize(value_num);
-                        ::read_data(params,field);
-                    }
-                }
-                else
-                {
-                    params.data.resize(value_num);
-                    ::read_data(params,field);
-                }
+                params.data.resize(params.element_num_to_process*params.header.element_size);
+                read_data(params,field);
 
                 if (constant_flag==1)
                 {
                     auto range=minmax_element(params.data.begin(),params.data.end());
                     params.data_range_min[field]=*range.first;
                     params.data_range_max[field]=*range.second;
-                    T data_range=*range.second-*range.first;
-                    if (params.eb_mode=="ABS")
-                    {
-                        params.abs_eb[field]=params.input_eb;
-                        params.rel_eb[field]=data_range==0 ? 0 : params.input_eb/data_range;
-                    }
-                    else
-                    {
-                        params.rel_eb[field]=params.input_eb;
-                        params.abs_eb[field]=params.input_eb*data_range;
-                    }
+                    params.set_error_bounds(field,*range.second-*range.first);
                 }
 
                 #pragma omp parallel for reduction(max:max_err) reduction(+:mse) schedule(static) num_threads(params.max_cpus)
@@ -184,6 +123,7 @@ namespace mrcz
                     max_err=max(max_err,static_cast<double>(error));
                     mse+=error*error;
                 }
+                // 留出10%余量给浮点舍入误差，超过时打印误差最大的位置
                 if (max_err>params.abs_eb[field]*1.1)
                 {
                     uint64_t max_err_index=0;
@@ -245,6 +185,7 @@ namespace mrcz
                 params.method="MRCZ";
             params.all_fields_to_process=params.fields_to_process.empty();
             params.read_header("decompress");
+            validate_fields_in_file(params);
             params.default_init();
             params.save_header_and_element_map("decompress");
             params.max_cpus=get_max_cpus(static_cast<int>(min<uint64_t>(params.max_cpus,params.element_num_to_process)));
@@ -258,6 +199,24 @@ namespace mrcz
         }
     }
 
+    namespace detail
+    {
+        template<bool measure_phase_time,typename T>
+        void decompress_core_field(param_class<T> &params,const string &field)
+        {
+            if (params.method=="MRCZ")
+                params.template decompress_mrcz<measure_phase_time,false>(field);
+            else if (params.method=="MRCZ-ablation")
+                params.template decompress_mrcz<measure_phase_time,true>(field);
+            else if (params.method=="FDWZ")
+                params.template decompress_fdwz<measure_phase_time,false>(field);
+            else if (params.method=="FDWZ-ablation")
+                params.template decompress_fdwz<measure_phase_time,true>(field);
+            else
+                throw runtime_error("未知的core解压方法: "+params.method);
+        }
+    }
+
     namespace core
     {
         template<typename T>
@@ -265,43 +224,13 @@ namespace mrcz
         {
             if (params.method.empty())
                 params.method="MRCZ";
-            if (params.method=="MRCZ")
-            {
-                params.grid_assumption="GLL";
-                params.transform="DChT";
-                params.coeff_eb_scale=0.05;
-                params.if_coefficient_transpose=true;
-                params.if_tiled_coefficient_transpose=true;
-            }
-            else if (params.method=="FDWZ" or params.method=="FDWZ-ablation")
-                params.grid_assumption="GLL";
+            validate_core_method_params(params);
             auto backend=[]<typename U>(param_class<U> &backend_params,string field)
             {
-                if (backend_params.method=="MRCZ")
-                {
-                    if (backend_params.if_measure_phase_time)
-                        backend_params.template decompress_mrcz<true,false>(field);
-                    else
-                        backend_params.template decompress_mrcz<false,false>(field);
-                }
-                else if (backend_params.method=="MRCZ-ablation")
-                    backend_params.template decompress_mrcz<false,true>(field);
-                else if (backend_params.method=="FDWZ")
-                {
-                    if(backend_params.if_measure_phase_time)
-                        backend_params.template decompress_fdwz<true,false>(field);
-                    else
-                        backend_params.template decompress_fdwz<false,false>(field);
-                }
-                else if (backend_params.method=="FDWZ-ablation")
-                {
-                    if(backend_params.if_measure_phase_time)
-                        backend_params.template decompress_fdwz<true,true>(field);
-                    else
-                        backend_params.template decompress_fdwz<false,true>(field);
-                }
+                if (backend_params.if_measure_phase_time)
+                    detail::decompress_core_field<true>(backend_params,field);
                 else
-                    throw runtime_error("未知的core解压方法: "+backend_params.method);
+                    detail::decompress_core_field<false>(backend_params,field);
             };
             detail::decompress_file_with_backend(params,backend);
         }
