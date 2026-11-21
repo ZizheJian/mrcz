@@ -406,7 +406,13 @@ namespace mrcz
         vector<uint64_t> value_num;
         vector<unordered_map<int64_t,uint64_t>> symbol_counts; // 误差按2*abs_eb量化后的符号频数，用来估计熵
 
-        explicit fdwz_prediction_error_statistics(int thread_num):absolute_error_sum(thread_num,0),squared_error_sum(thread_num,0),value_num(thread_num,0),symbol_counts(thread_num){}
+        explicit fdwz_prediction_error_statistics(int thread_num)
+        {
+            absolute_error_sum.assign(thread_num,0);
+            squared_error_sum.assign(thread_num,0);
+            value_num.assign(thread_num,0);
+            symbol_counts.resize(thread_num);
+        }
 
         void print(const char *method,double field_range) const
         {
