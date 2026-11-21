@@ -22,4 +22,4 @@
 
 ## 清理（待决定）
 
-- [ ] 删除数据目录`element-data/hyuan/`里pb0的6个`.bin`残留（每个7.8 MB，只有header和element map），它们是旧代码只解压部分field时留下的。
+- [ ] 删除`element-data/viral-flamespeed/jicf0.f00000.MRCZ.bin`（12.96 MB，只有header和element map），和已删掉的pb0残留一样，是旧代码只解压部分field时留下的。
