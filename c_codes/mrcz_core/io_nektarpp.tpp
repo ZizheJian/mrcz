@@ -81,8 +81,32 @@ namespace mrcz
     template<typename T>
     void save_header_and_element_map_nektarpp(param_class<T> &params,const string &task)
     {
-        if (task=="compress" and params.header.header_doc->SaveFile((params.data_path+"_header.mrcz").c_str())!=tinyxml2::XML_SUCCESS)
-            throw runtime_error("无法写入header: "+params.data_path+"_header.mrcz");
+        auto &doc=*params.header.header_doc;
+        if (task=="compress")
+        {
+            if (doc.SaveFile((params.data_path+"_header.mrcz").c_str())!=tinyxml2::XML_SUCCESS)
+                throw runtime_error("无法写入header: "+params.data_path+"_header.mrcz");
+            return;
+        }
+        // 解压文件只保留所选的element和field：删掉范围外的Piece，以及剩下的Piece中没选的DataArray
+        unordered_set<string> selected(params.fields_to_process.begin(),params.fields_to_process.end());
+        auto *piece=nektarpp_first_piece(doc);
+        for (uint64_t element_id=0;piece;element_id++)
+        {
+            auto *next_piece=piece->NextSiblingElement("Piece");
+            if (element_id<params.element_begin_index or element_id>=params.element_end_index)
+                piece->Parent()->DeleteChild(piece);
+            else if (auto *point_data=piece->FirstChildElement("PointData"))
+                for (auto *array=point_data->FirstChildElement("DataArray");array;)
+                {
+                    auto *next_array=array->NextSiblingElement("DataArray");
+                    const char *name=array->Attribute("Name");
+                    if (!name or !selected.count(name))
+                        point_data->DeleteChild(array);
+                    array=next_array;
+                }
+            piece=next_piece;
+        }
     }
 
     template<typename T>

@@ -105,7 +105,7 @@ install/bin/mrcz_compress -format nekrs -i third_party/pySEMTools/examples/data/
 install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/data/mixlay0.f00001 -fields '[UX,P]' -M REL 1e-4 -method FDWZ -max-cpus 8
 ```
 
-Each compressed field is written to `<input>_<field>.<method>`, together with the metadata files `<input>_header.mrcz` and `<input>_element_map.mrcz`. The decompressor reports the compression ratio, bit rate, maximum error, and PSNR. When all fields and all elements are decompressed, it also writes `<input>.<method>.bin`, a file in the same format as the input. Both tools accept the same options:
+Each compressed field is written to `<input>_<field>.<method>`, together with the metadata files `<input>_header.mrcz` and `<input>_element_map.mrcz`. The decompressor reports the compression ratio, bit rate, maximum error, and PSNR. It also writes `<input>.<method>.bin`, a file in the same format as the input that contains the decompressed fields and elements. For NekRS, the components of a vector field or the passive scalars before a selected scalar that were not decompressed are filled with zeros, so any selection gives a valid file. An MFEM GridFunction must cover all elements, so no file is written when only part of the elements is decompressed. Both tools accept the same options:
 
 | Option | Meaning |
 |---|---|

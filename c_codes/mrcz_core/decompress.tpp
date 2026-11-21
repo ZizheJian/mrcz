@@ -82,7 +82,7 @@ namespace mrcz
         if (writes_decompressed_file(params))
             write_data(params,field);
         else
-            printf("没有选择全部的field，或者没有选择全部的element进行解压，不生成解压文件\n");
+            printf("%s，不生成解压文件\n",decompressed_file_problem(params).c_str());
 
         if (!params.reconstructed_output_path.empty())
         {

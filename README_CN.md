@@ -105,7 +105,7 @@ install/bin/mrcz_compress -format nekrs -i third_party/pySEMTools/examples/data/
 install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/data/mixlay0.f00001 -fields '[UX,P]' -M REL 1e-4 -method FDWZ -max-cpus 8
 ```
 
-每个field的压缩结果写入`<输入文件>_<field>.<方法>`，同时生成元数据文件`<输入文件>_header.mrcz`和`<输入文件>_element_map.mrcz`。解压程序将重建数据写入`<输入文件>.<方法>.bin`，并输出压缩比、比特率、最大误差和PSNR。两个程序接受相同的参数：
+每个field的压缩结果写入`<输入文件>_<field>.<方法>`，同时生成元数据文件`<输入文件>_header.mrcz`和`<输入文件>_element_map.mrcz`。解压程序输出压缩比、比特率、最大误差和PSNR，并把解压的field和element写入与输入格式相同的`<输入文件>.<方法>.bin`。NekRS格式中，矢量field里没有解压的分量，以及排在所选标量之前但没有解压的标量都写成0，所以任意选择field都能得到合法的文件。MFEM的GridFunction必须覆盖全部element，只解压部分element时不生成这个文件。两个程序接受相同的参数：
 
 | 参数 | 含义 |
 |---|---|

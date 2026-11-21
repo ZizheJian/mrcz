@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <unordered_set>
 #include "mrcz.hpp"
 
 // 三种格式共用的读写工具。各格式自己的读写在io_nekrs.tpp、io_mfem.tpp、io_nektarpp.tpp中，入口在io.tpp中
@@ -121,14 +122,18 @@ namespace mrcz
         return params.data_path+"."+params.method+".bin";
     }
 
-    // 只有解压了文件中的全部field和全部element时，才能拼出完整的解压文件
+    // 返回不能生成解压文件的原因，能生成时返回空字符串。NekRS和Nektar++的解压文件可以只包含所选的field和element，MFEM的gf文件必须包含全部element
+    template<typename T>
+    string decompressed_file_problem(const param_class<T> &params)
+    {
+        if (params.format=="mfem" and params.element_num_to_process!=params.header.file_element_num)
+            return "MFEM的gf文件必须包含全部element";
+        return "";
+    }
+
     template<typename T>
     bool writes_decompressed_file(const param_class<T> &params)
     {
-        vector<string> selected=params.fields_to_process,all=params.all_fields_in_file;
-        sort(selected.begin(),selected.end());
-        selected.erase(unique(selected.begin(),selected.end()),selected.end());
-        sort(all.begin(),all.end());
-        return selected==all and params.header.file_element_num==params.element_num_to_process;
+        return decompressed_file_problem(params).empty();
     }
 }
