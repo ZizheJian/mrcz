@@ -51,17 +51,17 @@ namespace mrcz
             if (huffman_bs_len==ZSTD_CONTENTSIZE_ERROR or huffman_bs_len==ZSTD_CONTENTSIZE_UNKNOWN)
                 throw runtime_error("MRCZ partition的Zstd数据损坏");
             vector<unsigned char> huffman_bs_vec(huffman_bs_len);
-            auto lap_timer=timer.task(partition_id);
+            auto task_timer=timer.start_task(partition_id);
             if (ZSTD_decompress(huffman_bs_vec.data(),huffman_bs_len,partition.compressed_bs.data(),partition.compressed_bs.size())!=huffman_bs_len)
                 throw runtime_error("ZSTD_decompress error in decompress()");
-            lap_timer.lap(zstd_phase);
+            task_timer.end_phase(zstd_phase);
             const unsigned char *huffman_bs=huffman_bs_vec.data();
             lossless_decompress_coeff_qb<ablation>(0,partition_element_num,coeff_qb,huffman_bs,n012);
-            lap_timer.lap(coeff_huffman_phase);
+            task_timer.end_phase(coeff_huffman_phase);
             fast_huffman_encoder_class<int32_t> err_encoder;
             err_encoder.load(huffman_bs);
             err_encoder.decode(huffman_bs,err_qb,partition_value_num);
-            lap_timer.lap(residual_huffman_phase);
+            task_timer.end_phase(residual_huffman_phase);
 
             // 然后重构剩余的数据
             vector<T> temp_element1(n012,0),temp_element2(n012,0);
@@ -71,15 +71,15 @@ namespace mrcz
                 uint64_t local_element_id=element_id-begin_index;
                 int32_t *element_coeff_qb=coeff_qb+local_element_id*n012;
                 int32_t *element_err_qb=err_qb+local_element_id*n012;
-                lap_timer.restart();
+                task_timer.restart();
                 for (uint32_t i=0;i<n012;i++)
                     temp_element1[i]=element_coeff_qb[i]*2*coeff_eb;
-                lap_timer.lap(coeff_reconstruct_phase);
+                task_timer.end_phase(coeff_reconstruct_phase);
                 inverse_transform(temp_element1,temp_element2,n0,n1,n2,n12,n012,inv_L0,inv_L1,inv_L2);
-                lap_timer.lap(inverse_phase);
+                task_timer.end_phase(inverse_phase);
                 for (uint32_t j=0;j<n012;j++)
                     element[j]=temp_element2[j]-element_err_qb[j]*2*abs_eb;
-                lap_timer.lap(residual_reconstruct_phase);
+                task_timer.end_phase(residual_reconstruct_phase);
             }
         }
         for (int thread_id=0;thread_id<max_cpus;thread_id++)
