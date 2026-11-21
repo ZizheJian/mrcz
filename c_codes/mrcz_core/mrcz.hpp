@@ -18,13 +18,17 @@
 #include "huffman.hpp"
 #include "fast_huffman.hpp"
 #include <zstd.h>
-#include <mfem.hpp>
-#include <tinyxml2.h>
 
-using namespace std;
+// Nektar++格式的header里保存VTU文档。只有开启MRCZ_WITH_NEKTARPP时才包含tinyxml2，这里只需要声明
+namespace tinyxml2
+{
+    class XMLDocument;
+}
 
 namespace mrcz
 {
+    using namespace std;
+
     class header_class
     {
         public:
@@ -41,6 +45,7 @@ namespace mrcz
 
             char endian_mode; // '<'表示小端，'>'表示大端
             uint64_t nekrs_data_end_address=0; //NekRS文件中最后一个field的结束位置，之后是3D文件的element最小值和最大值
+            bool nekrs_has_tail=false; //NekRS文件末尾有没有每个element的最小值和最大值，有的3D文件没有
 
             uint64_t dof_num=0; //mfem格式中gf文件内dof的总数
             shared_ptr<tinyxml2::XMLDocument> header_doc; //nektar++的VTU结构（去掉了数值），解压时把数值填回去
@@ -53,7 +58,7 @@ namespace mrcz
             uint64_t element_num;
             uint64_t begin_index,end_index;//partition包含的element在参与压缩的element中的相对位置
 
-            vector<unsigned char> zstd_bs;
+            vector<unsigned char> compressed_bs;//这个partition压缩后的bitstream，各压缩方法最终输出都放在这里
     };
 
     template<typename T>
@@ -119,19 +124,12 @@ namespace mrcz
             int max_cpus=128;
             uint64_t partition_num=0; //0表示压缩时沿用max_cpus；解压时从bitstream读取
 
-            // x[dim]是第dim维的节点坐标。inv_L[dim]的第i行是第i个基函数在各节点上的值，用于逆变换（系数到数值）；L[dim]是它的逆矩阵，用于正变换
+            // x[dim]是第dim维的节点坐标，default_init中计算，FDWZ和MRCZ都使用。
+            // L和inv_L只有MRCZ使用，在MRCZ压缩和解压开始时由build_mrcz_transform计算，不计入压缩时间。inv_L[dim]的第i行是第i个基函数在各节点上的值，用于逆变换（系数到数值），L[dim]是它的逆矩阵，用于正变换
             vector<vector<T>> x;
             vector<vector<T>> L,inv_L;
 
             vector<T> simple_invert_matrix(vector<T>& A,uint32_t n);
-            void read_header(string task);
-            void read_header_nekrs(string task);
-            void read_header_mfem(string task);
-            void read_header_nektarpp(string task);
-            void save_header_and_element_map(string task);
-            void save_header_and_element_map_nekrs(string task);
-            void save_header_and_element_map_mfem(string task);
-            void save_header_and_element_map_nektarpp(string task);
 
             // 压缩器入口
             template<bool measure_phase_time,bool ablation>
@@ -182,20 +180,24 @@ namespace mrcz
                     throw runtime_error("element必须是三维的。如果是二维的，应该补上一个长度为1的维度。");
                 if (grid_assumption!="GLL" and grid_assumption!="chebyshev" and grid_assumption!="uniform")
                     throw runtime_error("不支持的grid assumption: "+grid_assumption);
+                x.assign(3,{});
+                for (int dim=0;dim<3;dim++)
+                    x[dim]=compute_grid_nodes<T>(header.c_element_shape[dim],grid_assumption);
+            }
+
+            // 按transform在x上构造MRCZ的变换矩阵
+            void build_mrcz_transform()
+            {
                 if (transform!="DLT" and transform!="DChT" and transform!="DST" and transform!="DCT")
                     throw runtime_error("不支持的transform: "+transform);
                 if (transform=="DST" and grid_assumption!="uniform")
                     throw runtime_error("DST在"+grid_assumption+"网格上是奇异的");
-
-                x.assign(3,{});
                 L.assign(3,{});
                 inv_L.assign(3,{});
+                T pi=acos(T(-1));
                 for (int dim=0;dim<3;dim++)
                 {
                     uint32_t n=header.c_element_shape[dim];
-                    x[dim]=compute_grid_nodes<T>(n,grid_assumption);
-
-                    T pi=acos(T(-1));
                     for (uint32_t i=0;i<n;i++)
                     {
                         if (transform=="DLT")
@@ -297,15 +299,6 @@ namespace mrcz
                 default_init();
             }
     };
-
-    namespace core
-    {
-        template<typename T>
-        void compress(param_class<T> &params);
-
-        template<typename T>
-        void decompress(param_class<T> &params);
-    }
 }
 
 #include "coefficient_lossless_compress.tpp"
@@ -314,9 +307,7 @@ namespace mrcz
 #include "mrcz_decompress.tpp"
 #include "gll_nodes.tpp"
 #include "quantize.tpp"
-#include "read_and_write_data.tpp"
-#include "read_header.tpp"
-#include "save_header_and_element_map.tpp"
+#include "io.tpp"
 #include "simple_matrix_tools.tpp"
 #include "compress.tpp"
 #include "decompress.tpp"

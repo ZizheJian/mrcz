@@ -73,6 +73,7 @@ cmake -S third_party/sperr -B build/sperr_build -DCMAKE_INSTALL_PREFIX="$PWD/ins
 cmake --build build/sperr_build --parallel 8
 cmake --install build/sperr_build
 
+# MFEM is only needed for the MFEM format
 cmake -S third_party/mfem -B build/mfem_build -DCMAKE_INSTALL_PREFIX="$PWD/install/mfem_install"
 cmake --build build/mfem_build --parallel 8
 cmake --install build/mfem_build
@@ -87,6 +88,8 @@ cmake --install build
 ```
 
 The command-line tools are installed as `install/bin/mrcz_compress` and `install/bin/mrcz_decompress`.
+
+By default only the NekRS format is compiled. To read MFEM or Nektar++ data, add `-DMRCZ_WITH_MFEM=ON` (after building MFEM as above) or `-DMRCZ_WITH_NEKTARPP=ON` to the `cmake -S c_codes` command. The experiment driver turns these options on when a configuration uses the corresponding format.
 
 ## Quick Start
 
@@ -112,12 +115,14 @@ Each compressed field is written to `<input>_<field>.<method>`, together with th
 | `-fields [F1,F2,...]` | Fields to process. All fields are processed by default |
 | `-elements [begin,end)` | Contiguous element range to process |
 | `-M ABS\|REL EB` | Error-bound mode and value |
-| `-method NAME` | `FDWZ`, `MRCZ`, or a baseline with its layout, such as `SZ3-4D` or `ZFP-3D-fused` |
+| `-method NAME` | `FDWZ`, `MRCZ`, `Marin`, or a baseline with its layout, such as `SZ3-4D` or `ZFP-3D-fused` |
 | `-max-cpus N` | Number of OpenMP threads |
 | `-partition-num N` | Number of independently compressed partitions |
 | `-reconstructed-output PATH` | Writes the reconstructed field during decompression |
 
 `MRCZ` and `FDWZ` use fixed configurations. Tuning and analysis options, such as `-transform`, `-fdwz-huffman-tree-num`, and `-analyze-fdwz-tree-distributions`, apply only to `MRCZ-ablation` and `FDWZ-ablation` and are listed in `c_codes/mrcz_core/parse_compress_args.hpp`. Passing them with `MRCZ` or `FDWZ` is an error.
+
+`Marin` is the DLT truncation compressor of Marin et al. (2016), implemented in the `third_party/dlt_truncation` submodule. Its threshold is `abs_eb`, and it bounds the volume-averaged L2 error of each element rather than the pointwise error. The maximum error therefore usually exceeds `abs_eb`, in which case the decompressor prints a warning and continues. When a NekRS file contains coordinates, the Jacobian of each element is computed from them before compression starts and reported as offline time.
 
 ### Experiment Driver
 
@@ -154,6 +159,8 @@ target_link_libraries(my_program PRIVATE mrcz::mrcz)
 ```cpp
 #include <mrcz_core/mrcz.hpp>
 ```
+
+`mrcz::compress(params)` and `mrcz::decompress(params)` support MRCZ and FDWZ. The command-line tools instead call `mrcz::compress_any_method` and `mrcz::decompress_any_method` from `c_codes/mrcz_compress.hpp` and `c_codes/mrcz_decompress.hpp`, which add the baselines and are not part of the installed library. The installed library supports the formats it was configured with.
 
 ## How It Works
 

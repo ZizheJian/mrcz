@@ -10,10 +10,10 @@
 #include <cstdlib>
 #include <cstdint>
 
-using namespace std;
-
 namespace mrcz
 {
+    using namespace std;
+
     template <class T>
     class huffman_encoder_class
     {

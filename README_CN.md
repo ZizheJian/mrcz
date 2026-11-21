@@ -73,6 +73,7 @@ cmake -S third_party/sperr -B build/sperr_build -DCMAKE_INSTALL_PREFIX="$PWD/ins
 cmake --build build/sperr_build --parallel 8
 cmake --install build/sperr_build
 
+# 只有处理MFEM格式时才需要MFEM
 cmake -S third_party/mfem -B build/mfem_build -DCMAKE_INSTALL_PREFIX="$PWD/install/mfem_install"
 cmake --build build/mfem_build --parallel 8
 cmake --install build/mfem_build
@@ -87,6 +88,8 @@ cmake --install build
 ```
 
 安装后的命令行程序位于`install/bin/mrcz_compress`和`install/bin/mrcz_decompress`。
+
+默认只编译NekRS格式。需要读取MFEM或Nektar++数据时，在`cmake -S c_codes`命令中加上`-DMRCZ_WITH_MFEM=ON`（需先按上面的步骤构建MFEM）或`-DMRCZ_WITH_NEKTARPP=ON`。实验驱动程序会在配置用到相应格式时自动打开这些选项。
 
 ## 快速上手
 
@@ -112,10 +115,14 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 | `-fields [F1,F2,...]` | 要处理的field，默认处理全部field |
 | `-elements [begin,end)` | 要处理的连续element范围 |
 | `-M ABS\|REL EB` | 误差控制模式和误差值 |
-| `-method NAME` | `FDWZ`、`MRCZ`，或带布局的baseline，例如`SZ3-4D`、`ZFP-3D-fused` |
+| `-method NAME` | `FDWZ`、`MRCZ`、`Marin`，或带布局的baseline，例如`SZ3-4D`、`ZFP-3D-fused` |
 | `-max-cpus N` | OpenMP线程数 |
 | `-partition-num N` | 独立压缩的partition数量 |
 | `-reconstructed-output PATH` | 解压时输出重建场 |
+
+`MRCZ`和`FDWZ`使用固定配置。`-transform`、`-fdwz-huffman-tree-num`、`-analyze-fdwz-tree-distributions`等调参和分析选项只对`MRCZ-ablation`和`FDWZ-ablation`有效，完整列表见`c_codes/mrcz_core/parse_compress_args.hpp`。把这些选项传给`MRCZ`或`FDWZ`会报错。
+
+`Marin`是Marin et al.（2016）的DLT截断压缩器，实现在子模块`third_party/dlt_truncation`中。它的阈值取`abs_eb`，约束的是每个element按体积平均的L2误差，而不是单点误差，所以最大误差通常会超过`abs_eb`，这时解压程序打印警告后继续运行。NekRS文件中有坐标时，压缩开始前会先由坐标计算每个element的Jacobian，这部分时间作为离线开销单独输出。
 
 ### 实验驱动程序
 
@@ -154,6 +161,8 @@ target_link_libraries(my_program PRIVATE mrcz::mrcz)
 ```cpp
 #include <mrcz_core/mrcz.hpp>
 ```
+
+`mrcz::compress(params)`和`mrcz::decompress(params)`支持MRCZ和FDWZ。命令行程序调用的是`c_codes/mrcz_compress.hpp`和`c_codes/mrcz_decompress.hpp`中的`mrcz::compress_any_method`和`mrcz::decompress_any_method`，它们加入了各baseline，不属于安装的库。安装的库支持的格式与配置时打开的选项一致。
 
 ## 算法流程
 

@@ -1,7 +1,5 @@
 #pragma once
 
-using namespace std;
-
 namespace mrcz
 {
     // 通过迭代，计算坐标为x时的m阶和m-1阶勒让德多项式的值 // P_m(x)和P_{m-1}(x)

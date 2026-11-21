@@ -2,9 +2,9 @@
 
 #include "mrcz.hpp"
 #include "fdwz_common.hpp"
-#include "phase_timer.hpp"
+#include <phase_timer.hpp>
 
-namespace mrcz::detail
+namespace mrcz
 {
     enum {fdwz_zstd_decode_phase,fdwz_huffman_decode_phase,fdwz_reconstruction_phase};
 
@@ -149,13 +149,13 @@ namespace mrcz::detail
         for (uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
         {
             auto &partition=partitions[partition_id];
-            auto lap_timer=timer.partition(partition_id);
+            auto lap_timer=timer.task(partition_id);
             // 先用Zstd恢复Huffman payload，再读取首字节中的plan id。
-            uint64_t huffman_bs_len=ZSTD_getFrameContentSize(partition.zstd_bs.data(),partition.zstd_bs.size());
+            uint64_t huffman_bs_len=ZSTD_getFrameContentSize(partition.compressed_bs.data(),partition.compressed_bs.size());
             if (huffman_bs_len==ZSTD_CONTENTSIZE_ERROR or huffman_bs_len==ZSTD_CONTENTSIZE_UNKNOWN)
                 throw runtime_error("FDWZ partition的Zstd数据损坏");
             vector<unsigned char> huffman_bs_vec(huffman_bs_len);
-            if (ZSTD_decompress(huffman_bs_vec.data(),huffman_bs_len,partition.zstd_bs.data(),partition.zstd_bs.size())!=huffman_bs_len)
+            if (ZSTD_decompress(huffman_bs_vec.data(),huffman_bs_len,partition.compressed_bs.data(),partition.compressed_bs.size())!=huffman_bs_len)
                 throw runtime_error("ZSTD_decompress error in decompress()");
             lap_timer.lap(fdwz_zstd_decode_phase);
             const unsigned char *huffman_bs=huffman_bs_vec.data();
@@ -182,8 +182,8 @@ namespace mrcz
     void param_class<T>::decompress_fdwz(string field)
     {
         if constexpr(!ablation)
-            return detail::fdwz_decompress_impl<measure_phase_time>(*this,field,0,true,true);
+            return fdwz_decompress_impl<measure_phase_time>(*this,field,0,true,true);
         uint32_t huffman_tree_num=fdwz_huffman_tree_num>0?fdwz_huffman_tree_num:(if_max_huffman_tree?0:1);
-        detail::fdwz_decompress_impl<measure_phase_time>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
+        fdwz_decompress_impl<measure_phase_time>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
     }
 }

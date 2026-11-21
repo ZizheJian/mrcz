@@ -4,7 +4,7 @@
 #include <set>
 #include "mrcz.hpp"
 
-namespace mrcz::detail
+namespace mrcz
 {
     // 一个预测目标使用的2--4个参考点及其Lagrange权重。
     // 一维插值时target和indices是一个方向上的节点编号，三维预测时是element内的C-order位置，沿element-index方向预测时是partition内的element编号。

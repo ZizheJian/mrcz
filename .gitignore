@@ -20,3 +20,4 @@ __pycache__/
 *.py[cod]
 *_raw.log
 overleaf/
+other_papers/

@@ -12,10 +12,10 @@
 #include <cstdlib>
 #include <cstdint>
 
-using namespace std;
-
 namespace mrcz
 {
+    using namespace std;
+
     template <class T>
     class fast_huffman_encoder_class
     {

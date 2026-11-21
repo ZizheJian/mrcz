@@ -50,3 +50,9 @@
 [submodule "third_party/paperfig"]
 	path = third_party/paperfig
 	url = git@github.com:ZizheJian/paperfig.git
+[submodule "third_party/phase_timer"]
+	path = third_party/phase_timer
+	url = git@github.com:ZizheJian/phase_timer.git
+[submodule "third_party/dlt_truncation"]
+	path = third_party/dlt_truncation
+	url = git@github.com:ZizheJian/dlt_truncation.git

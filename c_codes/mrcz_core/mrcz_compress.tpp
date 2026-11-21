@@ -1,6 +1,6 @@
 #pragma once
 
-#include "phase_timer.hpp"
+#include <phase_timer.hpp>
 
 namespace mrcz
 {
@@ -13,6 +13,8 @@ namespace mrcz
         uint32_t n2=header.c_element_shape[2];
         uint32_t n12=n1*n2;
         uint32_t n012=n0*n1*n2;
+        // 变换矩阵只依赖element形状和transform，在计时区间之前构造
+        build_mrcz_transform();
         auto &L0=L[0];
         auto &L1=L[1];
         auto &L2=L[2];
@@ -50,7 +52,7 @@ namespace mrcz
                 err_qb=new int32_t[partition_value_num];
                 qb_capacity=partition_value_num;
             }
-            auto lap_timer=timer.partition(partition_id);
+            auto lap_timer=timer.task(partition_id);
             vector<T> temp_element1(n012,0),temp_element2(n012,0);
             for (uint64_t element_id=begin_index;element_id<end_index;element_id++)
             {
@@ -95,13 +97,13 @@ namespace mrcz
                 residual_zstd_bytes_by_partition[partition_id]=separately_compressed_size(huffman_bs_vec.data()+coeff_huffman_bs_len,huffman_bs_len-coeff_huffman_bs_len);
             }
             uint64_t max_zstd_bs_len=ZSTD_compressBound(huffman_bs_len);
-            partition.zstd_bs.resize(max_zstd_bs_len);
+            partition.compressed_bs.resize(max_zstd_bs_len);
             lap_timer.restart();
-            uint64_t zstd_bs_len=ZSTD_compress(partition.zstd_bs.data(),max_zstd_bs_len,huffman_bs_vec.data(),huffman_bs_len,3);
+            uint64_t zstd_bs_len=ZSTD_compress(partition.compressed_bs.data(),max_zstd_bs_len,huffman_bs_vec.data(),huffman_bs_len,3);
             lap_timer.lap(zstd_phase);
             if (ZSTD_isError(zstd_bs_len))
                 throw runtime_error(string("ZSTD_compress error in MRCZ: ")+ZSTD_getErrorName(zstd_bs_len));
-            partition.zstd_bs.resize(zstd_bs_len);
+            partition.compressed_bs.resize(zstd_bs_len);
         }
         for (int thread_id=0;thread_id<max_cpus;thread_id++)
         {

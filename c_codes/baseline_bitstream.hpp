@@ -2,7 +2,7 @@
 
 #include "mrcz_core/mrcz.hpp"
 
-namespace mrcz::baseline
+namespace mrcz
 {
     inline void append_uint64(vector<unsigned char> &output,uint64_t value)
     {

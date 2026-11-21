@@ -9,10 +9,10 @@ int main(int argc,char **argv)
     try
     {
         auto params=mrcz::parse_compress_args(argc,argv);
-        mrcz::compress(params);
+        mrcz::compress_any_method(params);
         return 0;
     }
-    catch (exception &error)
+    catch (std::exception &error)
     {
         fprintf(stderr,"Error: %s\n",error.what());
         return 1;

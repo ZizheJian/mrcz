@@ -1,6 +1,6 @@
 #pragma once
 
-#include "phase_timer.hpp"
+#include <phase_timer.hpp>
 
 namespace mrcz
 {
@@ -13,6 +13,8 @@ namespace mrcz
         uint32_t n2=header.c_element_shape[2];
         uint32_t n12=n1*n2;
         uint32_t n012=n0*n1*n2;
+        // 变换矩阵只依赖element形状和transform，在计时区间之前构造
+        build_mrcz_transform();
         auto &inv_L0=inv_L[0];
         auto &inv_L1=inv_L[1];
         auto &inv_L2=inv_L[2];
@@ -45,12 +47,12 @@ namespace mrcz
                 qb_capacity=partition_value_num;
             }
             // 无损解压
-            uint64_t huffman_bs_len=ZSTD_getFrameContentSize(partition.zstd_bs.data(),partition.zstd_bs.size());
+            uint64_t huffman_bs_len=ZSTD_getFrameContentSize(partition.compressed_bs.data(),partition.compressed_bs.size());
             if (huffman_bs_len==ZSTD_CONTENTSIZE_ERROR or huffman_bs_len==ZSTD_CONTENTSIZE_UNKNOWN)
                 throw runtime_error("MRCZ partition的Zstd数据损坏");
             vector<unsigned char> huffman_bs_vec(huffman_bs_len);
-            auto lap_timer=timer.partition(partition_id);
-            if (ZSTD_decompress(huffman_bs_vec.data(),huffman_bs_len,partition.zstd_bs.data(),partition.zstd_bs.size())!=huffman_bs_len)
+            auto lap_timer=timer.task(partition_id);
+            if (ZSTD_decompress(huffman_bs_vec.data(),huffman_bs_len,partition.compressed_bs.data(),partition.compressed_bs.size())!=huffman_bs_len)
                 throw runtime_error("ZSTD_decompress error in decompress()");
             lap_timer.lap(zstd_phase);
             const unsigned char *huffman_bs=huffman_bs_vec.data();

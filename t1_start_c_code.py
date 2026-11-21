@@ -193,7 +193,8 @@ def prepare_tasks(json_path,task_parameters,silent_build,write_to_csv,cleanup_af
         prepared_tasks.append(config)
     return prepared_tasks
 
-def build_project(build_max_cpus,silent_build):
+# formats是这次实验用到的数据格式。默认只编译NekRS格式，用到MFEM或Nektar++时才打开对应的编译开关。开关只打开不关闭，避免不同实验交替运行时反复重编
+def build_project(build_max_cpus,silent_build,formats):
     # SPERR的CMakeLists无法由主项目直接安装，需要单独构建和安装。
     sperr_source_path=os.path.join(project_root,"third_party/sperr")
     sperr_build_path=os.path.join(project_root,"build/sperr_build")
@@ -203,14 +204,15 @@ def build_project(build_max_cpus,silent_build):
         run_command(f"cmake -S \"{sperr_source_path}\" -B \"{sperr_build_path}\" -DCMAKE_INSTALL_PREFIX=\"{sperr_install_path}\" -DBUILD_SHARED_LIBS=OFF",silent=silent_build)
     run_command(f"cmake --build {sperr_build_path} --parallel {build_max_cpus}",silent=silent_build)
     run_command(f"cmake --install {sperr_build_path}",silent=silent_build)
-    mfem_source_path=os.path.join(project_root,"third_party/mfem")
-    mfem_build_path=os.path.join(project_root,"build/mfem_build")
-    mfem_install_path=os.path.join(project_root,"install/mfem_install")
-    os.makedirs(mfem_build_path,exist_ok=True)
-    if not os.path.exists(os.path.join(mfem_build_path,"CMakeCache.txt")):
-        run_command(f"cmake -S \"{mfem_source_path}\" -B \"{mfem_build_path}\" -DCMAKE_INSTALL_PREFIX=\"{mfem_install_path}\"",silent=silent_build)
-    run_command(f"cmake --build {mfem_build_path} --parallel {build_max_cpus}",silent=silent_build)
-    run_command(f"cmake --install {mfem_build_path}",silent=silent_build)
+    if "mfem" in formats:
+        mfem_source_path=os.path.join(project_root,"third_party/mfem")
+        mfem_build_path=os.path.join(project_root,"build/mfem_build")
+        mfem_install_path=os.path.join(project_root,"install/mfem_install")
+        os.makedirs(mfem_build_path,exist_ok=True)
+        if not os.path.exists(os.path.join(mfem_build_path,"CMakeCache.txt")):
+            run_command(f"cmake -S \"{mfem_source_path}\" -B \"{mfem_build_path}\" -DCMAKE_INSTALL_PREFIX=\"{mfem_install_path}\"",silent=silent_build)
+        run_command(f"cmake --build {mfem_build_path} --parallel {build_max_cpus}",silent=silent_build)
+        run_command(f"cmake --install {mfem_build_path}",silent=silent_build)
     if shutil.which("protoc") is None:
         raise RuntimeError("构建MGARD前需要可用的protobuf和protoc；在Anvil上请先运行module load protobuf/3.11.4")
     mgard_source_path=os.path.join(project_root,"third_party/MGARD")
@@ -225,7 +227,8 @@ def build_project(build_max_cpus,silent_build):
     main_build_path=os.path.join(project_root,"build")
     main_install_path=os.path.join(project_root,"install")
     os.makedirs(main_build_path,exist_ok=True)
-    run_command(f"cmake -S \"{main_source_path}\" -B \"{main_build_path}\" -DCMAKE_INSTALL_PREFIX=\"{main_install_path}\"",silent=silent_build)
+    format_options=("-DMRCZ_WITH_MFEM=ON " if "mfem" in formats else "")+("-DMRCZ_WITH_NEKTARPP=ON " if "nektar++" in formats else "")
+    run_command(f"cmake -S \"{main_source_path}\" -B \"{main_build_path}\" {format_options}-DCMAKE_INSTALL_PREFIX=\"{main_install_path}\"",silent=silent_build)
     run_command(f"cmake --build {main_build_path} --parallel {build_max_cpus}",silent=silent_build)
     run_command(f"cmake --install {main_build_path}",silent=silent_build)
 
@@ -237,7 +240,7 @@ def run_experiment(json_path=None,name=None,data_path=None,mesh_path=None,format
                      "partition_num":partition_num,"elements":elements,"extra_parameters":extra_parameters,"csv_path":csv_path}
     prepared_tasks=prepare_tasks(json_path,task_parameters,silent_build,write_to_csv,cleanup_after_each_test)
     if build_before_test:
-        build_project(get_max_cpus(8) if build_max_cpus is None else build_max_cpus,silent_build)
+        build_project(get_max_cpus(8) if build_max_cpus is None else build_max_cpus,silent_build,{config["format"] for config in prepared_tasks})
     for config in prepared_tasks:
         task_name=config["name"]
         write_to_csv=config.get("write_to_csv",True)

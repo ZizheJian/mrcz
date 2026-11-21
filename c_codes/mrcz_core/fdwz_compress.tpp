@@ -5,13 +5,13 @@
 #include "mrcz.hpp"
 #include "fdwz_common.hpp"
 #include "huffman.hpp"
-#include "phase_timer.hpp"
+#include <phase_timer.hpp>
 #include <fstream>
 #include <iomanip>
 #include <random>
 #include <zstd.h>
 
-namespace mrcz::detail
+namespace mrcz
 {
     constexpr long double fdwz_prediction_error_bin_width=1e-3L;
 
@@ -294,7 +294,7 @@ namespace mrcz::detail
         uint64_t zstd_bs_len=ZSTD_compress(zstd_bs_buffer.get(),max_zstd_bs_len,huffman_bs_begin,huffman_bs_len,3);
         if (ZSTD_isError(zstd_bs_len))
             throw runtime_error(string("ZSTD_compress error in FDWZ: ")+ZSTD_getErrorName(zstd_bs_len));
-        partition.zstd_bs.assign(zstd_bs_buffer.get(),zstd_bs_buffer.get()+zstd_bs_len);
+        partition.compressed_bs.assign(zstd_bs_buffer.get(),zstd_bs_buffer.get()+zstd_bs_len);
         lap_timer.lap(fdwz_zstd_phase);
         return unpredictable.size();
     }
@@ -566,7 +566,7 @@ namespace mrcz::detail
             #pragma omp for schedule(static)
             for (uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
             {
-                auto lap_timer=timer.partition(partition_id);
+                auto lap_timer=timer.task(partition_id);
                 auto &partition=partitions[partition_id];
                 uint64_t element_num=partition.end_index-partition.begin_index;
                 uint64_t sample_num=min<uint64_t>(element_num,max<uint64_t>(params.fdwz_min_sample_num,1+(element_num-1)/params.fdwz_sample_interval));
@@ -599,7 +599,7 @@ namespace mrcz::detail
             #pragma omp for schedule(static)
             for (uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
             {
-                auto lap_timer=timer.partition(partition_id);
+                auto lap_timer=timer.task(partition_id);
                 uint32_t selected_order_id=selected_order_ids[partition_id];
                 auto &prediction_stencils=layout.cubic_plans[selected_order_id].stencils;
                 unsigned char plan_id=selected_order_id+fdwz_cubic_plan_id_offset;
@@ -649,16 +649,16 @@ namespace mrcz
     {
         // 正式FDWZ使用自动tree数量；FDWZ-ablation才读取消融开关。
         if constexpr(!ablation)
-            return detail::fdwz_compress_impl<measure_phase_time,false,false>(*this,field,0,true,true);
+            return fdwz_compress_impl<measure_phase_time,false,false>(*this,field,0,true,true);
         uint32_t huffman_tree_num=fdwz_huffman_tree_num>0?fdwz_huffman_tree_num:(if_max_huffman_tree?0:1);
         if(if_analyze_fdwz_tree_distributions)
         {
             if(if_analyze_fdwz_prediction_locality)
-                return detail::fdwz_compress_impl<measure_phase_time,true,true>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
-            return detail::fdwz_compress_impl<measure_phase_time,true,false>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
+                return fdwz_compress_impl<measure_phase_time,true,true>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
+            return fdwz_compress_impl<measure_phase_time,true,false>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
         }
         if(if_analyze_fdwz_prediction_locality)
-            return detail::fdwz_compress_impl<measure_phase_time,false,true>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
-        detail::fdwz_compress_impl<measure_phase_time,false,false>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
+            return fdwz_compress_impl<measure_phase_time,false,true>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
+        fdwz_compress_impl<measure_phase_time,false,false>(*this,field,huffman_tree_num,fdwz_use_gll_weights,fdwz_use_gll_order);
     }
 }
