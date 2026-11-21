@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../baseline_bitstream.hpp"
+#include "../baseline_common.hpp"
 // SZ2把REL和ABS定义成了宏，和MGARD的枚举名冲突。包含MGARD头文件、取出ABS枚举值的这段时间里暂时取消这两个宏
 #pragma push_macro("REL")
 #pragma push_macro("ABS")
@@ -143,33 +143,10 @@ namespace mrcz
     template<typename T>
     void mgard_compress(param_class<T> &params,string field)
     {
-        auto &header=params.header;
-        auto &partitions=params.partitions;
-        auto &data=params.data;
         T abs_eb=params.abs_eb[field];
-        double start_time=omp_get_wtime();
-        #pragma omp parallel for schedule(static) num_threads(params.max_cpus)
-        for(uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
+        compress_partitions(params,field,mgard_is_per_element(params.method),true,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
         {
-            auto &partition=partitions[partition_id];
-            uint64_t begin=partition.begin_index*header.element_size;
-            auto grid=make_mgard_api_grid(params,partition,params.method);
-            if(mgard_is_per_element(params.method))
-            {
-                partition.compressed_bs.clear();
-                for(uint64_t element_id=0;element_id<partition.element_num;element_id++)
-                {
-                    vector<unsigned char> compressed;
-                    mgard_compress_array(data.data()+begin+element_id*header.element_size,grid,abs_eb,compressed);
-                    append_uint64(partition.compressed_bs,compressed.size());
-                    partition.compressed_bs.insert(partition.compressed_bs.end(),compressed.begin(),compressed.end());
-                }
-            }
-            else
-                mgard_compress_array(data.data()+begin,grid,abs_eb,partition.compressed_bs);
-        }
-        double end_time=omp_get_wtime();
-        printf("Compression time= %f seconds\n",end_time-start_time);
-        printf("\033[91mField= %s, compression bandwidth per cpu= %f MB/s\n\033[0m",field.c_str(),params.element_num_to_process*header.element_size*header.word_size/((end_time-start_time)*1024*1024*params.max_cpus));
+            mgard_compress_array(data,make_mgard_api_grid(params,partition,params.method),abs_eb,output);
+        });
     }
 }

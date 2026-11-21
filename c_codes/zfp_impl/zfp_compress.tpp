@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../baseline_bitstream.hpp"
+#include "../baseline_common.hpp"
 #include "../third_party/zfp/include/zfp.h"
 
 namespace mrcz
@@ -49,31 +49,10 @@ namespace mrcz
     template<typename T>
     void zfp_compress(param_class<T> &params,string field)
     {
-        auto &header=params.header;
-        auto &partitions=params.partitions;
-        auto &data=params.data;
         T abs_eb=params.abs_eb[field];
-        double start_time=omp_get_wtime();
-        #pragma omp parallel for schedule(static) num_threads(params.max_cpus)
-        for (uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
+        compress_partitions(params,field,params.method=="ZFP-3D-per-element",true,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
         {
-            auto &partition=partitions[partition_id];
-            uint64_t begin=partition.begin_index*header.element_size;
-            if (params.method=="ZFP-3D-per-element")
-            {
-                partition.compressed_bs.clear();
-                for (uint64_t element_id=0;element_id<partition.element_num;element_id++)
-                {
-                    vector<unsigned char> compressed=zfp_compress_field(params,partition,params.method,data.data()+begin+element_id*header.element_size,abs_eb);
-                    append_uint64(partition.compressed_bs,compressed.size());
-                    partition.compressed_bs.insert(partition.compressed_bs.end(),compressed.begin(),compressed.end());
-                }
-            }
-            else
-                partition.compressed_bs=zfp_compress_field(params,partition,params.method,data.data()+begin,abs_eb);
-        }
-        double end_time=omp_get_wtime();
-        printf("Compression time= %f seconds\n",end_time-start_time);
-        printf("\033[91mField= %s, compression bandwidth per cpu= %f MB/s\n\033[0m",field.c_str(),params.element_num_to_process*header.element_size*header.word_size/((end_time-start_time)*1024*1024*params.max_cpus));
+            output=zfp_compress_field(params,partition,params.method,const_cast<T*>(data),abs_eb);
+        });
     }
 }

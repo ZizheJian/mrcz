@@ -1,7 +1,7 @@
 #pragma once
 
 #include <marin_dlt_truncation.hpp>
-#include "../mrcz_core/mrcz.hpp"
+#include "../baseline_common.hpp"
 
 // Marin et al. 2016的DLT截断压缩器（见third_party/marin_dlt_truncation）。误差阈值epsilon取abs_eb，约束的是每个element按体积平均的L2误差，不保证单点误差
 namespace mrcz
@@ -66,20 +66,16 @@ namespace mrcz
             printf("Marin: 文件中没有节点坐标，按Jacobian为常数处理\n");
         T epsilon=params.abs_eb[field];
         vector<uint64_t> zero_num_by_partition(partitions.size(),0);
-        double start_time=omp_get_wtime();
-        #pragma omp parallel for schedule(static) num_threads(params.max_cpus)
-        for (uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
+        compress_partitions(params,field,false,true,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
         {
-            auto &partition=partitions[partition_id];
             vector<T> coefficients(element_size),temp(element_size);
             vector<uint32_t> order;
-            partition.compressed_bs.clear();
-            marin_dlt_truncation::bit_writer writer(partition.compressed_bs);
-            for (uint64_t element_id=partition.begin_index;element_id<partition.end_index;element_id++)
+            marin_dlt_truncation::bit_writer writer(output);
+            for (uint64_t element_id=0;element_id<partition.element_num;element_id++)
             {
-                uint64_t begin=element_id*element_size;
-                transform.forward(params.data.data()+begin,coefficients.data(),temp.data());
-                zero_num_by_partition[partition_id]+=marin_dlt_truncation::truncate(coefficients.data(),jacobian.empty()?nullptr:jacobian.data()+begin,transform,epsilon,order);
+                transform.forward(data+element_id*element_size,coefficients.data(),temp.data());
+                const T *element_jacobian=jacobian.empty()?nullptr:jacobian.data()+(partition.begin_index+element_id)*element_size;
+                zero_num_by_partition[partition.partition_id]+=marin_dlt_truncation::truncate(coefficients.data(),element_jacobian,transform,epsilon,order);
                 // 系数按原始数据的精度存储
                 if (header.word_size==4)
                     marin_dlt_truncation::encode<float>(coefficients.data(),element_size,writer);
@@ -87,11 +83,8 @@ namespace mrcz
                     marin_dlt_truncation::encode<double>(coefficients.data(),element_size,writer);
             }
             writer.finish();
-        }
-        double end_time=omp_get_wtime();
+        });
         uint64_t zero_num=accumulate(zero_num_by_partition.begin(),zero_num_by_partition.end(),uint64_t(0));
-        printf("Compression time= %f seconds\n",end_time-start_time);
         printf("Marin zeroed coefficients= %.4f%%\n",100.0*zero_num/(params.element_num_to_process*element_size));
-        printf("\033[91mField= %s, compression bandwidth per cpu= %f MB/s\n\033[0m",field.c_str(),params.element_num_to_process*element_size*header.word_size/((end_time-start_time)*1024*1024*params.max_cpus));
     }
 }
