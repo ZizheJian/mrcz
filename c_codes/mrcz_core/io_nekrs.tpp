@@ -83,8 +83,8 @@ namespace mrcz
                 header.file_element_shape.push_back(stoi(term));
             else if (term_index==4)
                 header.file_element_shape.push_back(stoi(term));
-            else if (term_index==6)
-                header.file_element_num=stoull(term);
+            else if (term_index==5)
+                header.file_element_num=stoull(term); // 本文件的element数。第6项是全局element数，多文件输出时比它大
             else if (term_index==11)
                 header.variables=term;
             term_index++;
