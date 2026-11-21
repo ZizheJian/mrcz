@@ -9,9 +9,9 @@ namespace mrcz
     enum {fdwz_zstd_decode_phase,fdwz_huffman_decode_phase,fdwz_reconstruction_phase};
 
     // 解压一个partition。huffman_bs指向plan id之后的Huffman数据，unpredictable原值紧跟在Huffman数据之后，到huffman_bs_end结束。
-    template<typename T,typename TaskTimer>
+    template<typename T,typename Timer>
     void fdwz_decompress_partition(mrcz::param_class<T> &params,uint64_t partition_id,const fdwz_layout<T> &layout,const vector<fdwz_stencil<T>> &prediction_stencils,
-        const vector<uint32_t> &residual_group_ids,const vector<uint32_t> &residual_group_local_ids,T abs_eb,const unsigned char *huffman_bs,const unsigned char *huffman_bs_end,TaskTimer &task_timer)
+        const vector<uint32_t> &residual_group_ids,const vector<uint32_t> &residual_group_local_ids,T abs_eb,const unsigned char *huffman_bs,const unsigned char *huffman_bs_end,Timer &timer)
     {
         auto &partition=params.partitions[partition_id];
         auto &decompressed_data=params.decompressed_data;
@@ -20,7 +20,7 @@ namespace mrcz
         auto &residual_group_offsets=layout.residual_group_offsets;
         uint64_t begin_index=partition.begin_index,end_index=partition.end_index,element_num=end_index-begin_index;
         array<uint64_t,6> tree_offsets=layout.tree_offsets(element_num);
-        task_timer.restart();
+        timer.start(partition_id);
         auto partition_qb=make_unique_for_overwrite<int32_t[]>(n012*element_num);
         for(uint32_t tree_id=0;tree_id<huffman_tree_num;tree_id++)
         {
@@ -28,7 +28,7 @@ namespace mrcz
             encoder.load(huffman_bs);
             encoder.decode(huffman_bs,partition_qb.get()+tree_offsets[tree_id],tree_offsets[tree_id+1]-tree_offsets[tree_id]);
         }
-        task_timer.end_phase(fdwz_huffman_decode_phase);
+        timer.end_phase(partition_id,fdwz_huffman_decode_phase);
         const unsigned char *unpredictable_values=huffman_bs;
         auto corner_qb_at=[&](uint64_t relative_element_id,uint32_t corner_id)->int32_t
         {
@@ -120,7 +120,7 @@ namespace mrcz
         }
         if(unpredictable_values!=huffman_bs_end)
             throw runtime_error("FDWZ unpredictable原值数量过多");
-        task_timer.end_phase(fdwz_reconstruction_phase);
+        timer.end_phase(partition_id,fdwz_reconstruction_phase);
     }
 
     // 执行单个field的完整FDWZ解压，并使用与压缩端相同的shape和配置重建全部预测plan。
@@ -149,7 +149,7 @@ namespace mrcz
         for (uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
         {
             auto &partition=partitions[partition_id];
-            auto task_timer=timer.start_task(partition_id);
+            timer.start(partition_id);
             // 先用Zstd恢复Huffman payload，再读取首字节中的plan id。
             uint64_t huffman_bs_len=ZSTD_getFrameContentSize(partition.compressed_bs.data(),partition.compressed_bs.size());
             if (huffman_bs_len==ZSTD_CONTENTSIZE_ERROR or huffman_bs_len==ZSTD_CONTENTSIZE_UNKNOWN)
@@ -157,7 +157,7 @@ namespace mrcz
             vector<unsigned char> huffman_bs_vec(huffman_bs_len);
             if (ZSTD_decompress(huffman_bs_vec.data(),huffman_bs_len,partition.compressed_bs.data(),partition.compressed_bs.size())!=huffman_bs_len)
                 throw runtime_error("ZSTD_decompress error in decompress()");
-            task_timer.end_phase(fdwz_zstd_decode_phase);
+            timer.end_phase(partition_id,fdwz_zstd_decode_phase);
             const unsigned char *huffman_bs=huffman_bs_vec.data();
             if (huffman_bs_len<1)
                 throw runtime_error("FDWZ采样配置的bitstream过短");
@@ -165,7 +165,7 @@ namespace mrcz
             if(plan_id<fdwz_cubic_plan_id_offset or plan_id>=fdwz_cubic_plan_id_offset+layout.cubic_plans.size())
                 throw runtime_error("FDWZ采样配置metadata无效");
             auto &prediction_stencils=layout.cubic_plans[plan_id-fdwz_cubic_plan_id_offset].stencils;
-            fdwz_decompress_partition(params,partition_id,layout,prediction_stencils,residual_group_ids,residual_group_local_ids,abs_eb,huffman_bs,huffman_bs_vec.data()+huffman_bs_len,task_timer);
+            fdwz_decompress_partition(params,partition_id,layout,prediction_stencils,residual_group_ids,residual_group_local_ids,abs_eb,huffman_bs,huffman_bs_vec.data()+huffman_bs_len,timer);
         }
         double end_time=omp_get_wtime();
         timer.print("FDWZ decompression");

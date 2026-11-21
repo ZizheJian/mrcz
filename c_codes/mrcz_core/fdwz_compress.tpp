@@ -174,9 +174,9 @@ namespace mrcz
 
     // 压缩一个partition，返回unpredictable值的数量。QB固定为int32，INT32_MIN标记unpredictable，原值直接保存在Huffman数据之后。
     // partition_prediction_error_bins只在统计tree分布时写入，否则可以和partition_qb相同。
-    template<bool check_residual_qb_range,bool analyze_tree_distributions,typename T,typename TaskTimer>
+    template<bool check_residual_qb_range,bool analyze_tree_distributions,typename T,typename Timer>
     uint64_t fdwz_compress_partition(mrcz::param_class<T> &params,uint64_t partition_id,const fdwz_layout<T> &layout,const vector<fdwz_stencil<T>> &prediction_stencils,
-        T abs_eb,unsigned char plan_id,int32_t *partition_qb,int32_t *partition_prediction_error_bins,TaskTimer &task_timer)
+        T abs_eb,unsigned char plan_id,int32_t *partition_qb,int32_t *partition_prediction_error_bins,Timer &timer)
     {
         auto &partition=params.partitions[partition_id];
         auto &data=params.data;
@@ -186,7 +186,7 @@ namespace mrcz
         T inv_2_eb=1/(2*abs_eb);
         uint64_t begin_index=partition.begin_index,end_index=partition.end_index,element_num=end_index-begin_index;
         array<uint64_t,6> tree_offsets=layout.tree_offsets(element_num);
-        task_timer.restart();
+        timer.start(partition_id);
         vector<T> unpredictable;
         for(uint64_t i=begin_index;i<end_index;i++)
         {
@@ -267,12 +267,12 @@ namespace mrcz
                 }
             }
         }
-        task_timer.end_phase(fdwz_prediction_phase);
+        timer.end_phase(partition_id,fdwz_prediction_phase);
         uint64_t huffman_bs_capacity=n012*element_num*sizeof(int64_t)+unpredictable.size()*sizeof(T)+4096*huffman_tree_num+1;
         auto huffman_bs_buffer=make_unique_for_overwrite<unsigned char[]>(huffman_bs_capacity);
         unsigned char *huffman_bs_begin=huffman_bs_buffer.get(),*huffman_bs=huffman_bs_begin;
         *huffman_bs++=plan_id;
-        task_timer.restart();
+        timer.start(partition_id);
         for(uint32_t tree_id=0;tree_id<huffman_tree_num;tree_id++)
         {
             int32_t *tree_qb=partition_qb+tree_offsets[tree_id];
@@ -287,7 +287,7 @@ namespace mrcz
             memcpy(huffman_bs,unpredictable.data(),unpredictable.size()*sizeof(T));
             huffman_bs+=unpredictable.size()*sizeof(T);
         }
-        task_timer.end_phase(fdwz_huffman_phase);
+        timer.end_phase(partition_id,fdwz_huffman_phase);
         uint64_t huffman_bs_len=huffman_bs-huffman_bs_begin;
         uint64_t max_zstd_bs_len=ZSTD_compressBound(huffman_bs_len);
         auto zstd_bs_buffer=make_unique_for_overwrite<unsigned char[]>(max_zstd_bs_len);
@@ -295,7 +295,7 @@ namespace mrcz
         if (ZSTD_isError(zstd_bs_len))
             throw runtime_error(string("ZSTD_compress error in FDWZ: ")+ZSTD_getErrorName(zstd_bs_len));
         partition.compressed_bs.assign(zstd_bs_buffer.get(),zstd_bs_buffer.get()+zstd_bs_len);
-        task_timer.end_phase(fdwz_zstd_phase);
+        timer.end_phase(partition_id,fdwz_zstd_phase);
         return unpredictable.size();
     }
 
@@ -566,7 +566,7 @@ namespace mrcz
             #pragma omp for schedule(static)
             for (uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
             {
-                auto task_timer=timer.start_task(partition_id);
+                timer.start(partition_id);
                 auto &partition=partitions[partition_id];
                 uint64_t element_num=partition.end_index-partition.begin_index;
                 uint64_t sample_num=min<uint64_t>(element_num,max<uint64_t>(params.fdwz_min_sample_num,1+(element_num-1)/params.fdwz_sample_interval));
@@ -588,7 +588,7 @@ namespace mrcz
                         best_size=candidate_size,best_plan_id=plan_id;
                 }
                 selected_order_ids[partition_id]=best_plan_id;
-                task_timer.end_phase(fdwz_decision_phase);
+                timer.end_phase(partition_id,fdwz_decision_phase);
             }
             #pragma omp master
             decision_wall_time=omp_get_wtime()-decision_start_time;
@@ -599,16 +599,16 @@ namespace mrcz
             #pragma omp for schedule(static)
             for (uint64_t partition_id=0;partition_id<partitions.size();partition_id++)
             {
-                auto task_timer=timer.start_task(partition_id);
+                timer.start(partition_id);
                 uint32_t selected_order_id=selected_order_ids[partition_id];
                 auto &prediction_stencils=layout.cubic_plans[selected_order_id].stencils;
                 unsigned char plan_id=selected_order_id+fdwz_cubic_plan_id_offset;
                 int32_t *qb=partition_qb[partition_id].get();
                 int32_t *prediction_error_bins=analyze_tree_distributions?partition_prediction_error_bins[partition_id].get():qb;
                 if(residual_qb_range_safe)
-                    unpredictable_counts[partition_id]=fdwz_compress_partition<false,analyze_tree_distributions>(params,partition_id,layout,prediction_stencils,abs_eb,plan_id,qb,prediction_error_bins,task_timer);
+                    unpredictable_counts[partition_id]=fdwz_compress_partition<false,analyze_tree_distributions>(params,partition_id,layout,prediction_stencils,abs_eb,plan_id,qb,prediction_error_bins,timer);
                 else
-                    unpredictable_counts[partition_id]=fdwz_compress_partition<true,analyze_tree_distributions>(params,partition_id,layout,prediction_stencils,abs_eb,plan_id,qb,prediction_error_bins,task_timer);
+                    unpredictable_counts[partition_id]=fdwz_compress_partition<true,analyze_tree_distributions>(params,partition_id,layout,prediction_stencils,abs_eb,plan_id,qb,prediction_error_bins,timer);
             }
         }
         double end_time=omp_get_wtime();

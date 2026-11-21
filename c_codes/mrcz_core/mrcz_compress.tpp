@@ -52,7 +52,7 @@ namespace mrcz
                 err_qb=new int32_t[partition_value_num];
                 qb_capacity=partition_value_num;
             }
-            auto task_timer=timer.start_task(partition_id);
+            timer.start(partition_id);
             vector<T> temp_element1(n012,0),temp_element2(n012,0);
             for (uint64_t element_id=begin_index;element_id<end_index;element_id++)
             {
@@ -60,29 +60,29 @@ namespace mrcz
                 uint64_t local_element_id=element_id-begin_index;
                 int32_t *element_coeff_qb=coeff_qb+local_element_id*n012;
                 int32_t *element_err_qb=err_qb+local_element_id*n012;
-                task_timer.restart();
+                timer.start(partition_id);
                 forward_transform(temp_element1,temp_element2,element,n0,n1,n2,n12,n012,L0,L1,L2);
-                task_timer.end_phase(forward_phase);
+                timer.end_phase(partition_id,forward_phase);
                 quantize_and_overwrite_array(temp_element1.data(),element_coeff_qb,n012,coeff_eb,inv_2_coeff_eb);
-                task_timer.end_phase(coeff_quant_phase);
+                timer.end_phase(partition_id,coeff_quant_phase);
                 inverse_transform(temp_element1,temp_element2,n0,n1,n2,n12,n012,inv_L0,inv_L1,inv_L2);
-                task_timer.end_phase(inverse_phase);
+                timer.end_phase(partition_id,inverse_phase);
                 quantize_array(temp_element2.data(),element,element_err_qb,n012,inv_2_eb);
-                task_timer.end_phase(residual_quant_phase);
+                timer.end_phase(partition_id,residual_quant_phase);
             }
             // 无损压缩
             // Huffman编码器按顺序直接写字节，缓冲区不需要先清零。不清零也避免了操作系统为整块缓冲区分配内存页
             auto huffman_bs_buffer=make_unique_for_overwrite<unsigned char[]>(2*n012*(end_index-begin_index)*sizeof(int64_t));
             unsigned char *huffman_bs=huffman_bs_buffer.get();
-            task_timer.restart();
+            timer.start(partition_id);
             lossless_compress_coeff_qb<ablation>(0,partition_element_num,coeff_qb,huffman_bs,n012);
-            task_timer.end_phase(coeff_huffman_phase);
+            timer.end_phase(partition_id,coeff_huffman_phase);
             uint64_t coeff_huffman_bs_len=huffman_bs-huffman_bs_buffer.get();
             fast_huffman_encoder_class<int32_t> err_encoder;
             err_encoder.preprocess_encode(err_qb,partition_value_num);
             err_encoder.save(huffman_bs);
             err_encoder.encode(err_qb,partition_value_num,huffman_bs);
-            task_timer.end_phase(residual_huffman_phase);
+            timer.end_phase(partition_id,residual_huffman_phase);
             uint64_t huffman_bs_len=huffman_bs-huffman_bs_buffer.get();
             if (if_analyze_mrcz_stream_sizes)
             {
@@ -99,9 +99,9 @@ namespace mrcz
             }
             uint64_t max_zstd_bs_len=ZSTD_compressBound(huffman_bs_len);
             partition.compressed_bs.resize(max_zstd_bs_len);
-            task_timer.restart();
+            timer.start(partition_id);
             uint64_t zstd_bs_len=ZSTD_compress(partition.compressed_bs.data(),max_zstd_bs_len,huffman_bs_buffer.get(),huffman_bs_len,3);
-            task_timer.end_phase(zstd_phase);
+            timer.end_phase(partition_id,zstd_phase);
             if (ZSTD_isError(zstd_bs_len))
                 throw runtime_error(string("ZSTD_compress error in MRCZ: ")+ZSTD_getErrorName(zstd_bs_len));
             partition.compressed_bs.resize(zstd_bs_len);
