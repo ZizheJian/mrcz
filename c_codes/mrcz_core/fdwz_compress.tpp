@@ -636,9 +636,9 @@ namespace mrcz
         printf("FDWZ sampling interval= %lu, minimum samples per partition= %lu, sampled element num= %lu\n",params.fdwz_sample_interval,params.fdwz_min_sample_num,total_sample_element_num);
         if constexpr(measure_phase_time)
         {
-            // 分段时间是所有partition的CPU时间之和；Compression time则是包含并行加速后的wall time。
+            // 分段时间是所有partition的墙钟时间之和，Compression time是并行执行时实际经过的时间
             printf("FDWZ prediction structure generation time= %f seconds\n",structure_generation_time);
-            printf("FDWZ decision wall time= %f seconds, decision time summed over partitions= %f seconds\n",decision_wall_time,timer.total_seconds(fdwz_decision_phase));
+            printf("FDWZ decision wall time= %f seconds\n",decision_wall_time);
             timer.print("FDWZ compression");
         }
         printf("Compression time= %f seconds\n",end_time-start_time);
