@@ -23,5 +23,3 @@
 ## 清理（待决定）
 
 - [ ] 删除数据目录`element-data/hyuan/`里pb0的6个`.bin`残留（每个7.8 MB，只有header和element map），它们是旧代码只解压部分field时留下的。
-- [ ] 删除`build/mrcz_compress_fdwz_distribution`，它的功能已经并入正式程序的`-analyze-fdwz-tree-distributions`。
-- [ ] 删除没有任何脚本使用的旧版`results/RD/pb0_fdwz_tree_prediction_error_distribution.csv`。
