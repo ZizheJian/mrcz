@@ -2,15 +2,18 @@ import csv,os
 from collections import defaultdict
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FixedLocator,FixedFormatter
-from plot_style import apply_paper_style
+from plot_style import apply_paper_style,paper_root
 from paperfig import PaperFigureSpec,add_panel_captions,align_xlabels,layout_panel_row,legend_above,legend_spacing_kwargs,save_paper_png,style_plot_axis
 
 project_root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tree_count_paths=[os.path.join(project_root,f"results/RD/pb0_fdwz_tree_count/tree{tree_num}/pb0.f00001_P.csv") for tree_num in range(1,6)]
-prediction_error_distribution_path=os.path.join(project_root,"results/RD/pb0_fdwz_tree_prediction_error_distribution_1e-3.csv")
-canonical_output_path=os.path.join(project_root,"overleaf/figs/5/fdwz-tree-ablation.png")
+prediction_error_distribution_path=os.path.join(project_root,"results/RD/pb0_fdwz_tree_prediction_error_distribution_bin1e-3.csv")
+canonical_output_path=os.path.join(paper_root,"figs/5/fdwz-tree-ablation.png")
 
 PLOT_ASPECT_RATIOS=(2.4,1.2)
+
+# 单一误差界的实验统一用pb0测试范围（1e-2到1e-6）中间的1e-4，(a)的prediction-error分布也是在1e-4下导出的
+REL_EB=1e-4
 
 tree_colors=["#000000","#0072B2","#D55E00","#009E73","#CC79A7"]
 tree_styles=["-","--","-.",":",(0,(3,1,1,1))]
@@ -40,13 +43,13 @@ def configure_common_axes(axes):
 
 def draw_tree_count_bars(axes):
     tree_nums=list(range(1,6))
-    bit_rates=[read_br_at_eb(path,1e-3) for path in tree_count_paths]
+    bit_rates=[read_br_at_eb(path,REL_EB) for path in tree_count_paths]
     axes.bar(tree_nums,bit_rates,width=0.68,color=["#9ecae1","#6baed6","#4292c6","#2171b5","#08519c"],edgecolor="black",linewidth=0.45)
     axes.set_xlim(0.45,5.55)
-    axes.set_ylim(0,0.27)
+    axes.set_ylim(0,0.85)
     axes.xaxis.set_major_locator(FixedLocator(tree_nums))
-    axes.yaxis.set_major_locator(FixedLocator([0,0.1,0.2]))
-    axes.yaxis.set_major_formatter(FixedFormatter(["0","0.1","0.2"]))
+    axes.yaxis.set_major_locator(FixedLocator([0,0.4,0.8]))
+    axes.yaxis.set_major_formatter(FixedFormatter(["0","0.4","0.8"]))
     axes.set_xlabel("Number of Trees")
     axes.set_ylabel("BR")
     configure_common_axes(axes)

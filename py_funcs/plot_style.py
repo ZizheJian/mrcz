@@ -2,6 +2,8 @@ import os,sys
 import matplotlib.pyplot as plt
 
 project_root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 论文图写进当前的论文版本overleaf_v2。overleaf/是投稿时的版本，不再修改
+paper_root=os.path.join(project_root,"overleaf_v2")
 paperfig_source=os.path.join(project_root,"third_party/paperfig/src")
 if paperfig_source not in sys.path:sys.path.insert(0,paperfig_source)
 

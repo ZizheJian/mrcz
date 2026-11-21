@@ -3,7 +3,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FixedLocator,LogLocator,MaxNLocator,NullLocator
-from plot_style import METHOD_COLORS,apply_paper_style,save_svg
+from plot_style import METHOD_COLORS,apply_paper_style,save_svg,paper_root
 from paperfig import PaperFigureSpec,add_shared_xlabel,layout_panel_grid,legend_above,legend_spacing_kwargs,panel_aspect_ratios,save_paper_png,style_plot_axis
 
 ROW_CONTENT_GAP_PT=6.0
@@ -110,7 +110,7 @@ def plot_rd(result_dir):
         axis.yaxis.set_major_locator(MaxNLocator(nbins=4))
         style_plot_axis(axis,x_label_gap_pt=PANEL_CAPTION_GAP_PT)
     project_root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    finish_figure(figure,axes,spec,"Bit rate (log scale)","PSNR (dB)",os.path.join(result_dir,"small_rd.svg"),os.path.join(project_root,"overleaf","figs","7","small-rd.png"))
+    finish_figure(figure,axes,spec,"Bit rate (log scale)","PSNR (dB)",os.path.join(result_dir,"small_rd.svg"),os.path.join(paper_root,"figs","7","small-rd.png"))
 
 def main():
     project_root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

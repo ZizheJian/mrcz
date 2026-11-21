@@ -10,7 +10,7 @@ import numpy as np
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import LinearSegmentedColormap,Normalize
 from matplotlib.patches import Rectangle
-from plot_style import METHOD_LABELS,RD_METHODS,apply_paper_style
+from plot_style import METHOD_LABELS,RD_METHODS,apply_paper_style,paper_root
 from paperfig import DEFAULT_PANEL_CAPTION_GAP_PT,PaperFigureSpec,TEX_POINTS_PER_INCH,save_paper_png,style_plot_axis
 
 apply_paper_style()
@@ -36,7 +36,7 @@ def parse_args(project_root):
     parser.add_argument("--input-dir",default=os.path.join(project_root,"results","visualization","cr33_slices"))
     parser.add_argument("--master-dir",default=os.path.join(project_root,"results","visualization","cr33_panel_masters"))
     parser.add_argument("--result-output",default=os.path.join(project_root,"results","visualization","pb0_T_cr33_visualization.png"))
-    parser.add_argument("--paper-output",default=os.path.join(project_root,"overleaf","figs","7","visualization-cr33.png"))
+    parser.add_argument("--paper-output",default=os.path.join(paper_root,"figs","7","visualization-cr33.png"))
     parser.add_argument("--master-dpi",type=int,default=MASTER_DPI)
     parser.add_argument("--compose-only",action="store_true")
     return parser.parse_args()

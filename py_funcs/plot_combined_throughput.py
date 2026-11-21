@@ -5,7 +5,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator,NullLocator
 
-from plot_style import METHOD_COLORS,TIMING_METHODS,apply_paper_style,save_svg
+from plot_style import METHOD_COLORS,TIMING_METHODS,apply_paper_style,save_svg,paper_root
 from paperfig import DEFAULT_PANEL_CAPTION_GAP_PT,PaperFigureSpec,add_shared_xlabel,layout_panel_grid,legend_above,legend_spacing_kwargs,save_paper_png,style_plot_axis
 
 apply_paper_style(svg_hashsalt="mrcz-combined-throughput",serif_fonts=["STIXGeneral"])
@@ -130,7 +130,7 @@ def main():
     result_dir=os.path.join(project_root,"results","RD")
     svg_output=os.path.join(result_dir,"combined_throughput.svg")
     png_output=os.path.join(result_dir,"combined_throughput.png")
-    paper_output=os.path.join(project_root,"overleaf","figs","7","combined-throughput.png")
+    paper_output=os.path.join(paper_root,"figs","7","combined-throughput.png")
     save_svg(figure,svg_output,metadata={"Date":None},bbox_inches="tight",pad_inches=0.02)
     save_paper_png(figure,png_output,spec)
     save_paper_png(figure,paper_output,spec)

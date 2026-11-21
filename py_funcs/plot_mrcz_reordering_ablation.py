@@ -5,11 +5,11 @@ import matplotlib
 matplotlib.use("Agg")
 import numpy as np
 from matplotlib import pyplot as plt
-from plot_style import apply_paper_style
+from plot_style import apply_paper_style,paper_root
 from paperfig import PaperFigureSpec,add_panel_captions,layout_panel_row,legend_above,legend_spacing_kwargs,save_paper_png,style_plot_axis
 
 DEFAULT_ROOT="results/mrcz_reordering"
-DEFAULT_OUTPUT="overleaf/figs/6/mrcz-reordering-ablation.png"
+DEFAULT_OUTPUT=os.path.join(paper_root,"figs/6/mrcz-reordering-ablation.png")
 DEFAULT_SUMMARY="results/mrcz_reordering/summary.csv"
 
 PLOT_ASPECT_RATIOS=(1.2,2.4)

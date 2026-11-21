@@ -3,7 +3,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
-from plot_style import TRANSFER_METHODS,apply_paper_style,save_svg
+from plot_style import TRANSFER_METHODS,apply_paper_style,save_svg,paper_root
 from paperfig import PaperFigureSpec,add_panel_captions,layout_panel_row,legend_above,legend_spacing_kwargs,save_paper_png,style_plot_axis
 
 apply_paper_style(svg_hashsalt="mrcz-end-to-end",serif_fonts=["STIXGeneral"])
@@ -58,7 +58,7 @@ def main():
     legend_above(axes,handles=handles,center="figure",ncol=3,**legend_spacing_kwargs(8))
     output_path=os.path.join(result_dir,"end_to_end_total.svg")
     png_output=os.path.join(result_dir,"end_to_end_total.png")
-    paper_output=os.path.join(project_root,"overleaf","figs","7","e2e_time.png")
+    paper_output=os.path.join(paper_root,"figs","7","e2e_time.png")
     save_svg(figure,output_path,metadata={"Date":None},bbox_inches="tight",pad_inches=0.02)
     save_paper_png(figure,png_output,spec)
     save_paper_png(figure,paper_output,spec)

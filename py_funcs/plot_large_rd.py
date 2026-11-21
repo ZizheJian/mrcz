@@ -3,7 +3,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FixedLocator,LogLocator,MaxNLocator,NullLocator
-from plot_style import METHOD_COLORS,RD_METHODS,apply_paper_style,save_svg
+from plot_style import METHOD_COLORS,RD_METHODS,apply_paper_style,save_svg,paper_root
 from paperfig import PaperFigureSpec,add_shared_xlabel,layout_panel_grid,legend_above,legend_spacing_kwargs,panel_aspect_ratios,save_paper_png,style_plot_axis
 
 ROW_CONTENT_GAP_PT=6.0
@@ -89,7 +89,7 @@ def plot_combined(result_dir,project_root):
     add_shared_xlabel(figure,axes[-1,:],"Bit rate (log scale)")
     legend_above(axes[0,:],handles=handles,center="figure",ncol=len(methods),**legend_spacing_kwargs(8))
     save_svg(figure,os.path.join(result_dir,"large_rd.svg"),metadata={"Date":None},bbox_inches="tight",pad_inches=0.02)
-    paper_output=os.path.join(project_root,"overleaf","figs","7","large-rd.png")
+    paper_output=os.path.join(paper_root,"figs","7","large-rd.png")
     os.makedirs(os.path.dirname(paper_output),exist_ok=True)
     save_paper_png(figure,paper_output,spec)
     preview_dir=os.environ.get("MRCZ_PLOT_PREVIEW_DIR")

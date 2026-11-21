@@ -10,14 +10,14 @@ matplotlib.use("Agg")
 import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
-from plot_style import apply_paper_style
+from plot_style import apply_paper_style,paper_root
 from paperfig import MPL_POINTS_PER_INCH,PaperFigureSpec,add_panel_captions,align_xlabels,layout_panel_row,legend_above,legend_spacing_kwargs,save_paper_png,style_plot_axis
 
 sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from py_funcs.read_nekrs_header import read_nekrs_header
 
 DEFAULT_DATA_PATH="/anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data/hyuan/pb0.f00001"
-DEFAULT_OUTPUT="overleaf/figs/6/transform-mode-statistics.png"
+DEFAULT_OUTPUT=os.path.join(paper_root,"figs/6/transform-mode-statistics.png")
 DEFAULT_CSV_OUTPUT="results/RD/transform_mode_statistics.csv"
 DEFAULT_STREAM_ROOT="results/fig9/stream_breakdown"
 

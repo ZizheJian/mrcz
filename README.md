@@ -264,7 +264,7 @@ Hand-drawn diagrams use their final PNG files directly, and `cross-element.pdf` 
 python3 py_funcs/rasterize_paper_figures.py
 ```
 
-The paper source is kept in a separate Overleaf clone at `overleaf/`, which is not tracked by this repository. The paper is the authoritative reference for final performance numbers, ablation results, platform details, and statistical definitions.
+The paper source is kept in separate Overleaf clones that are not tracked by this repository: `overleaf/` holds the submitted version, which is no longer modified, and `overleaf_v2/` holds the revision. The plotting scripts write their figures into `overleaf_v2/`. The paper is the authoritative reference for final performance numbers, ablation results, platform details, and statistical definitions.
 
 ## Citation
 

@@ -5,7 +5,7 @@ import matplotlib
 matplotlib.use("Agg")
 from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
-from plot_style import apply_paper_style
+from plot_style import apply_paper_style,paper_root
 from paperfig import DEFAULT_LEGEND_GAP_PT,DEFAULT_LEGEND_ROW_GAP_PT,MPL_POINTS_PER_INCH,PAPER_FONT_SIZE,PaperFigureSpec,layout_panel_row,legend_spacing_kwargs,save_paper_png,set_legend_row_gap,style_plot_axis
 
 CONFIGS=[
@@ -29,7 +29,7 @@ def parse_args():
     parser.add_argument("--alpha-csv",default="results/fig8/pb0_fig8_alpha_sweep.csv")
     parser.add_argument("--rd-root",default="results/fig8/rd")
     parser.add_argument("--rd-summary",default="results/fig8/pb0_fig8_rd.csv")
-    parser.add_argument("--output",default="overleaf/figs/6/transform-comparison-stacked.png")
+    parser.add_argument("--output",default=os.path.join(paper_root,"figs/6/transform-comparison-stacked.png"))
     return parser.parse_args()
 
 def read_alpha_curves(root):

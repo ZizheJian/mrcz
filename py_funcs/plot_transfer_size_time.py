@@ -3,7 +3,7 @@ import csv,os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from plot_style import METHOD_COLORS,METHOD_LABELS,TRANSFER_METHODS,apply_paper_style,save_svg
+from plot_style import METHOD_COLORS,METHOD_LABELS,TRANSFER_METHODS,apply_paper_style,save_svg,paper_root
 from paperfig import PaperFigureSpec,layout_panel_row,legend_above,legend_spacing_kwargs,save_paper_png,style_plot_axis
 
 apply_paper_style(svg_hashsalt="mrcz-transfer-size-time",serif_fonts=["STIXGeneral"])
@@ -70,7 +70,7 @@ def main():
     legend_above(axis,handles=method_handles+[blank_handle]+dataset_handles,center="figure",ncol=5,**legend_spacing_kwargs(6))
     svg_output=os.path.join(result_dir,"transfer_size_time.svg")
     png_output=os.path.join(result_dir,"transfer_size_time.png")
-    paper_output=os.path.join(project_root,"overleaf","figs","7","transfer-size-time.png")
+    paper_output=os.path.join(paper_root,"figs","7","transfer-size-time.png")
     save_svg(figure,svg_output,metadata={"Date":None},bbox_inches="tight",pad_inches=0.02)
     save_paper_png(figure,png_output,spec)
     save_paper_png(figure,paper_output,spec)
