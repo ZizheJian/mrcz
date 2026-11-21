@@ -1,21 +1,21 @@
 #pragma once
 
-#include <dlt_truncation.hpp>
+#include <marin_dlt_truncation.hpp>
 #include "../mrcz_core/mrcz.hpp"
 
-// Marin et al. 2016的DLT截断压缩器（见third_party/dlt_truncation）。误差阈值epsilon取abs_eb，约束的是每个element按体积平均的L2误差，不保证单点误差
+// Marin et al. 2016的DLT截断压缩器（见third_party/marin_dlt_truncation）。误差阈值epsilon取abs_eb，约束的是每个element按体积平均的L2误差，不保证单点误差
 namespace mrcz
 {
     template<typename T>
-    dlt_truncation::element_transform<T> make_marin_transform(const param_class<T> &params)
+    marin_dlt_truncation::element_transform<T> make_marin_transform(const param_class<T> &params)
     {
         auto &shape=params.header.c_element_shape;
-        return dlt_truncation::element_transform<T>({shape[0],shape[1],shape[2]});
+        return marin_dlt_truncation::element_transform<T>({shape[0],shape[1],shape[2]});
     }
 
     // 读取参与压缩的element的节点坐标，计算每个节点的Jacobian。文件里没有坐标时返回空数组，表示按Jacobian为常数处理
     template<typename T>
-    vector<T> marin_jacobian(param_class<T> &params,const dlt_truncation::element_transform<T> &transform)
+    vector<T> marin_jacobian(param_class<T> &params,const marin_dlt_truncation::element_transform<T> &transform)
     {
         vector<string> names={"X","Y","Z"};
         names.resize(transform.dimension());
@@ -74,17 +74,17 @@ namespace mrcz
             vector<T> coefficients(element_size),temp(element_size);
             vector<uint32_t> order;
             partition.compressed_bs.clear();
-            dlt_truncation::bit_writer writer(partition.compressed_bs);
+            marin_dlt_truncation::bit_writer writer(partition.compressed_bs);
             for (uint64_t element_id=partition.begin_index;element_id<partition.end_index;element_id++)
             {
                 uint64_t begin=element_id*element_size;
                 transform.forward(params.data.data()+begin,coefficients.data(),temp.data());
-                zero_num_by_partition[partition_id]+=dlt_truncation::truncate(coefficients.data(),jacobian.empty()?nullptr:jacobian.data()+begin,transform,epsilon,order);
+                zero_num_by_partition[partition_id]+=marin_dlt_truncation::truncate(coefficients.data(),jacobian.empty()?nullptr:jacobian.data()+begin,transform,epsilon,order);
                 // 系数按原始数据的精度存储
                 if (header.word_size==4)
-                    dlt_truncation::encode<float>(coefficients.data(),element_size,writer);
+                    marin_dlt_truncation::encode<float>(coefficients.data(),element_size,writer);
                 else
-                    dlt_truncation::encode<double>(coefficients.data(),element_size,writer);
+                    marin_dlt_truncation::encode<double>(coefficients.data(),element_size,writer);
             }
             writer.finish();
         }

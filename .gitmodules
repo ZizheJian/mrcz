@@ -12,16 +12,16 @@
 	url = https://github.com/leethomason/tinyxml2.git
 [submodule "third_party/get_max_cpus"]
 	path = third_party/get_max_cpus
-	url = git@github.com:ZizheJian/get_max_cpus.git
+	url = https://github.com/ZizheJian/get_max_cpus.git
 [submodule "third_party/run_command"]
 	path = third_party/run_command
-	url = git@github.com:ZizheJian/run_command.git
+	url = https://github.com/ZizheJian/run_command.git
 [submodule "third_party/csv_tools"]
 	path = third_party/csv_tools
-	url = git@github.com:ZizheJian/csv_tools.git
+	url = https://github.com/ZizheJian/csv_tools.git
 [submodule "third_party/mfem"]
 	path = third_party/mfem
-	url = git@github.com:mfem/mfem.git
+	url = https://github.com/mfem/mfem.git
 [submodule "third_party/nektar++"]
 	path = third_party/nektar++
 	url = http://gitlab.nektar.info/nektar/nektar.git
@@ -40,7 +40,7 @@
 	branch = 2.0
 [submodule "third_party/parsers"]
 	path = third_party/parsers
-	url = git@github.com:ZizheJian/parsers.git
+	url = https://github.com/ZizheJian/parsers.git
 [submodule "third_party/SZ2"]
 	path = third_party/SZ2
 	url = https://github.com/szcompressor/SZ2.git
@@ -49,10 +49,10 @@
 	url = https://github.com/CODARcode/MGARD.git
 [submodule "third_party/paperfig"]
 	path = third_party/paperfig
-	url = git@github.com:ZizheJian/paperfig.git
+	url = https://github.com/ZizheJian/paperfig.git
 [submodule "third_party/phase_timer"]
 	path = third_party/phase_timer
-	url = git@github.com:ZizheJian/phase_timer.git
-[submodule "third_party/dlt_truncation"]
-	path = third_party/dlt_truncation
-	url = git@github.com:ZizheJian/dlt_truncation.git
+	url = https://github.com/ZizheJian/phase_timer.git
+[submodule "third_party/marin_dlt_truncation"]
+	path = third_party/marin_dlt_truncation
+	url = https://github.com/ZizheJian/marin_dlt_truncation.git

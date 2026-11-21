@@ -78,7 +78,7 @@ namespace mrcz
                 inverse_transform(temp_element1,temp_element2,n0,n1,n2,n12,n012,inv_L0,inv_L1,inv_L2);
                 lap_timer.lap(inverse_phase);
                 for (uint32_t j=0;j<n012;j++)
-                    element[j]+=(temp_element2[j]-element_err_qb[j]*2*abs_eb);
+                    element[j]=temp_element2[j]-element_err_qb[j]*2*abs_eb;
                 lap_timer.lap(residual_reconstruct_phase);
             }
         }

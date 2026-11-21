@@ -122,7 +122,7 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 
 `MRCZ`和`FDWZ`使用固定配置。`-transform`、`-fdwz-huffman-tree-num`、`-analyze-fdwz-tree-distributions`等调参和分析选项只对`MRCZ-ablation`和`FDWZ-ablation`有效，完整列表见`c_codes/mrcz_core/parse_compress_args.hpp`。把这些选项传给`MRCZ`或`FDWZ`会报错。
 
-`Marin`是Marin et al.（2016）的DLT截断压缩器，实现在子模块`third_party/dlt_truncation`中。它的阈值取`abs_eb`，约束的是每个element按体积平均的L2误差，而不是单点误差，所以最大误差通常会超过`abs_eb`，这时解压程序打印警告后继续运行。NekRS文件中有坐标时，压缩开始前会先由坐标计算每个element的Jacobian，这部分时间作为离线开销单独输出。
+`Marin`是Marin et al.（2016）的DLT截断压缩器，实现在子模块`third_party/marin_dlt_truncation`中。它的阈值取`abs_eb`，约束的是每个element按体积平均的L2误差，而不是单点误差，所以最大误差通常会超过`abs_eb`，这时解压程序打印警告后继续运行。NekRS文件中有坐标时，压缩开始前会先由坐标计算每个element的Jacobian，这部分时间作为离线开销单独输出。
 
 ### 实验驱动程序
 

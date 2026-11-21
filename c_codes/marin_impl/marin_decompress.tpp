@@ -19,13 +19,13 @@ namespace mrcz
         {
             auto &partition=partitions[partition_id];
             vector<T> coefficients(element_size),temp(element_size);
-            dlt_truncation::bit_reader reader(partition.compressed_bs.data(),partition.compressed_bs.size());
+            marin_dlt_truncation::bit_reader reader(partition.compressed_bs.data(),partition.compressed_bs.size());
             for (uint64_t element_id=partition.begin_index;element_id<partition.end_index;element_id++)
             {
                 if (header.word_size==4)
-                    dlt_truncation::decode<float>(reader,coefficients.data(),element_size);
+                    marin_dlt_truncation::decode<float>(reader,coefficients.data(),element_size);
                 else
-                    dlt_truncation::decode<double>(reader,coefficients.data(),element_size);
+                    marin_dlt_truncation::decode<double>(reader,coefficients.data(),element_size);
                 transform.inverse(coefficients.data(),decompressed_data.data()+element_id*element_size,temp.data());
             }
             if (reader.bytes_read()!=partition.compressed_bs.size())

@@ -122,7 +122,7 @@ Each compressed field is written to `<input>_<field>.<method>`, together with th
 
 `MRCZ` and `FDWZ` use fixed configurations. Tuning and analysis options, such as `-transform`, `-fdwz-huffman-tree-num`, and `-analyze-fdwz-tree-distributions`, apply only to `MRCZ-ablation` and `FDWZ-ablation` and are listed in `c_codes/mrcz_core/parse_compress_args.hpp`. Passing them with `MRCZ` or `FDWZ` is an error.
 
-`Marin` is the DLT truncation compressor of Marin et al. (2016), implemented in the `third_party/dlt_truncation` submodule. Its threshold is `abs_eb`, and it bounds the volume-averaged L2 error of each element rather than the pointwise error. The maximum error therefore usually exceeds `abs_eb`, in which case the decompressor prints a warning and continues. When a NekRS file contains coordinates, the Jacobian of each element is computed from them before compression starts and reported as offline time.
+`Marin` is the DLT truncation compressor of Marin et al. (2016), implemented in the `third_party/marin_dlt_truncation` submodule. Its threshold is `abs_eb`, and it bounds the volume-averaged L2 error of each element rather than the pointwise error. The maximum error therefore usually exceeds `abs_eb`, in which case the decompressor prints a warning and continues. When a NekRS file contains coordinates, the Jacobian of each element is computed from them before compression starts and reported as offline time.
 
 ### Experiment Driver
 

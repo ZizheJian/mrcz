@@ -47,9 +47,6 @@ namespace mrcz
         }
         else
             coordinates=compute_grid_nodes<T>(n,grid_assumption);
-        if constexpr(is_same_v<T,double>)
-            for(auto &coordinate:coordinates)
-                coordinate=static_cast<double>(static_cast<float>(coordinate));
         return coordinates;
     }
 

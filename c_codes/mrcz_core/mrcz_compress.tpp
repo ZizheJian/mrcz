@@ -71,18 +71,19 @@ namespace mrcz
                 lap_timer.lap(residual_quant_phase);
             }
             // 无损压缩
-            vector<unsigned char> huffman_bs_vec(2*n012*(end_index-begin_index)*sizeof(int64_t),0);
-            unsigned char *huffman_bs=huffman_bs_vec.data();
+            // Huffman编码器按顺序直接写字节，缓冲区不需要先清零。不清零也避免了操作系统为整块缓冲区分配内存页
+            auto huffman_bs_buffer=make_unique_for_overwrite<unsigned char[]>(2*n012*(end_index-begin_index)*sizeof(int64_t));
+            unsigned char *huffman_bs=huffman_bs_buffer.get();
             lap_timer.restart();
             lossless_compress_coeff_qb<ablation>(0,partition_element_num,coeff_qb,huffman_bs,n012);
             lap_timer.lap(coeff_huffman_phase);
-            uint64_t coeff_huffman_bs_len=huffman_bs-huffman_bs_vec.data();
+            uint64_t coeff_huffman_bs_len=huffman_bs-huffman_bs_buffer.get();
             fast_huffman_encoder_class<int32_t> err_encoder;
             err_encoder.preprocess_encode(err_qb,partition_value_num);
             err_encoder.save(huffman_bs);
             err_encoder.encode(err_qb,partition_value_num,huffman_bs);
             lap_timer.lap(residual_huffman_phase);
-            uint64_t huffman_bs_len=huffman_bs-huffman_bs_vec.data();
+            uint64_t huffman_bs_len=huffman_bs-huffman_bs_buffer.get();
             if (if_analyze_mrcz_stream_sizes)
             {
                 auto separately_compressed_size=[](const unsigned char *input,uint64_t input_size)
@@ -93,13 +94,13 @@ namespace mrcz
                         throw runtime_error("ZSTD_compress error in MRCZ stream-size analysis");
                     return output_size;
                 };
-                coeff_zstd_bytes_by_partition[partition_id]=separately_compressed_size(huffman_bs_vec.data(),coeff_huffman_bs_len);
-                residual_zstd_bytes_by_partition[partition_id]=separately_compressed_size(huffman_bs_vec.data()+coeff_huffman_bs_len,huffman_bs_len-coeff_huffman_bs_len);
+                coeff_zstd_bytes_by_partition[partition_id]=separately_compressed_size(huffman_bs_buffer.get(),coeff_huffman_bs_len);
+                residual_zstd_bytes_by_partition[partition_id]=separately_compressed_size(huffman_bs_buffer.get()+coeff_huffman_bs_len,huffman_bs_len-coeff_huffman_bs_len);
             }
             uint64_t max_zstd_bs_len=ZSTD_compressBound(huffman_bs_len);
             partition.compressed_bs.resize(max_zstd_bs_len);
             lap_timer.restart();
-            uint64_t zstd_bs_len=ZSTD_compress(partition.compressed_bs.data(),max_zstd_bs_len,huffman_bs_vec.data(),huffman_bs_len,3);
+            uint64_t zstd_bs_len=ZSTD_compress(partition.compressed_bs.data(),max_zstd_bs_len,huffman_bs_buffer.get(),huffman_bs_len,3);
             lap_timer.lap(zstd_phase);
             if (ZSTD_isError(zstd_bs_len))
                 throw runtime_error(string("ZSTD_compress error in MRCZ: ")+ZSTD_getErrorName(zstd_bs_len));
