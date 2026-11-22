@@ -195,13 +195,13 @@ The submodules include three small NekRS datasets that can be tested directly:
 - `third_party/pySEMTools/examples/data/tc_channel0.f00001`
 - `third_party/fld_pyutils/demos/data/test0.f00001`
 
-The MFEM and Nektar++ datasets can be regenerated with:
+The two MFEM datasets used in the paper are stored in `data/mfem/ex0` and `data/mfem/ex1`. The Nektar++ dataset is generated with:
 
 ```bash
 python3 generate_mfem_and_nektar_data.py
 ```
 
-The script generates two MFEM examples and the Nektar++ cylinder example in VTU format. The two large-scale NekRS datasets used in the paper are not stored in this repository, and their locations are specified in the JSON configurations.
+The script downloads the Nektar++ cylinder tutorial and converts it to VTU. It regenerates the MFEM datasets from MFEM's ex0 and ex1 only when they are missing. The two large-scale NekRS datasets used in the paper are not stored in this repository, and their locations are specified in the JSON configurations.
 
 Baselines are called through their unmodified official APIs. For a partition of `E` elements with element shape `[N0,N1,N2]` and `N=N0*N1*N2`, the candidate layouts are:
 

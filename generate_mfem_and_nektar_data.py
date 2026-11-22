@@ -1,6 +1,7 @@
 import os,tarfile,urllib.request
 from third_party.get_max_cpus.py_codes.get_max_cpus import get_max_cpus
 from third_party.run_command.run_command import run_command
+from t1_start_c_code import build_mfem
 
 silent_build=False
 build_max_cpus=get_max_cpus(8)
@@ -9,34 +10,18 @@ def outputs_are_newer_than_script(output_paths):
     script_mtime=os.path.getmtime(__file__)
     return all(os.path.exists(path) and os.path.getmtime(path)>script_mtime for path in output_paths)
 
-mfem_source_path="third_party/mfem"
-mfem_build_path="build/mfem_build"
-mfem_install_path="install/mfem_install"
-os.makedirs(mfem_build_path,exist_ok=True)
-run_command(f"cmake -S \"{mfem_source_path}\" -B \"{mfem_build_path}\" "
-            f"-DCMAKE_INSTALL_PREFIX=\"{mfem_install_path}\" -DCMAKE_BUILD_TYPE=Release "
-            "-DMFEM_ENABLE_TESTING=OFF -DMFEM_ENABLE_EXAMPLES=OFF "
-            "-DMFEM_ENABLE_MINIAPPS=OFF",
-            silent=silent_build)
-run_command(f"cmake --build \"{mfem_build_path}\" --target ex0 ex1 --parallel {build_max_cpus}",
-            silent=silent_build)
-run_command(f"cmake --install \"{mfem_build_path}\"",silent=silent_build)
-
-mfem_examples_path=os.path.join(mfem_build_path,"examples")
-ex0_output_path=os.path.join(mfem_examples_path,"ex0examples")
-ex0_outputs=[os.path.join(ex0_output_path,"sol.gf"),os.path.join(ex0_output_path,"mesh.mesh")]
-if not outputs_are_newer_than_script(ex0_outputs):
-    os.makedirs(ex0_output_path,exist_ok=True)
-    run_command("./ex0 --order 20",cwd=mfem_examples_path)
-    os.replace(os.path.join(mfem_examples_path,"sol.gf"),ex0_outputs[0])
-    os.replace(os.path.join(mfem_examples_path,"mesh.mesh"),ex0_outputs[1])
-ex1_output_path=os.path.join(mfem_examples_path,"ex1examples")
-ex1_outputs=[os.path.join(ex1_output_path,"sol.gf"),os.path.join(ex1_output_path,"refined.mesh")]
-if not outputs_are_newer_than_script(ex1_outputs):
-    os.makedirs(ex1_output_path,exist_ok=True)
-    run_command("./ex1 --order 4",cwd=mfem_examples_path)
-    os.replace(os.path.join(mfem_examples_path,"sol.gf"),ex1_outputs[0])
-    os.replace(os.path.join(mfem_examples_path,"refined.mesh"),ex1_outputs[1])
+# MFEM的两个例子各生成一份小数据，放在项目的data/mfem下。已有数据时不重新生成，保证和论文用的数据一致
+mfem_examples=[("ex0","--order 20",["sol.gf","mesh.mesh"]),("ex1","--order 4",["sol.gf","refined.mesh"])]
+if not all(os.path.exists(os.path.join("data/mfem",name,output)) for name,_,outputs in mfem_examples for output in outputs):
+    build_mfem(build_max_cpus,silent_build)
+    run_command(f"cmake --build build/mfem_build --target ex0 ex1 --parallel {build_max_cpus}",silent=silent_build)
+    mfem_examples_path="build/mfem_build/examples"
+    for name,arguments,outputs in mfem_examples:
+        output_path=os.path.join("data/mfem",name)
+        os.makedirs(output_path,exist_ok=True)
+        run_command(f"./{name} {arguments}",cwd=mfem_examples_path)
+        for output in outputs:
+            os.replace(os.path.join(mfem_examples_path,output),os.path.join(output_path,output))
 
 flow_stability_url="http://doc.nektar.info/tutorials/5.10.0/flow-stability/cylinder/flow-stability-cylinder.tar.gz"
 flow_stability_path="third_party/flow-stability-cylinder"

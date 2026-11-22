@@ -12,6 +12,7 @@
     "extra_parameters":{"max-huffman-tree":true,"analyze-fdwz-prediction-locality":true},
     "compression_only":true,
     "csv_path":"results/prediction_locality/fdwz",
-    "prediction_locality_csv_path":"results/prediction_locality/P/pb0.f00001_element_dimension_prediction.csv"
+    "prediction_locality_csv_path":"results/prediction_locality/P/pb0.f00001_element_dimension_prediction.csv",
+    "cleanup_after_each_test":true
   }
 ]

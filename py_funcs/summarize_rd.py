@@ -1,4 +1,5 @@
-import csv,math,os,statistics
+import csv,os,statistics
+from interpolate_br_at_psnr import interpolate_br_from_curve,prepare_br_psnr_curve
 
 small_fields=[
     ("mixlay0/UX","mixlay0/mixlay0.f00001_UX.csv"),("mixlay0/UY","mixlay0/mixlay0.f00001_UY.csv"),("mixlay0/P","mixlay0/mixlay0.f00001_P.csv"),("mixlay0/T","mixlay0/mixlay0.f00001_T.csv"),("mixlay0/S00","mixlay0/mixlay0.f00001_S00.csv"),("mixlay0/S01","mixlay0/mixlay0.f00001_S01.csv"),
@@ -25,28 +26,15 @@ def method_rows(result_dir,scope,relative_path,method,default_rows):
         path=os.path.join(result_dir,"mgard_layout_selection",os.path.dirname(relative_path),"uniform",os.path.basename(relative_path))
     return read_rows(path)
 
+# 某个方法的BR--PSNR曲线，按PSNR从小到大排列，缺数据的行跳过
 def prepare_curve(rows,method):
-    by_psnr={}
+    points=[]
     for row in rows:
         try:
-            psnr=float(row[f"{method}_PSNR"])
-            br=float(row[f"{method}_BR"])
+            points.append((float(row[f"{method}_PSNR"]),float(row[f"{method}_BR"])))
         except (KeyError,TypeError,ValueError):
             continue
-        if math.isfinite(psnr) and math.isfinite(br) and br>0:
-            by_psnr[psnr]=min(br,by_psnr.get(psnr,math.inf))
-    return sorted(by_psnr.items())
-
-def interpolate(curve,target):
-    if target==curve[0][0]:
-        return curve[0][1]
-    for index in range(1,len(curve)):
-        left_psnr,left_br=curve[index-1]
-        right_psnr,right_br=curve[index]
-        if target<=right_psnr:
-            weight=(target-left_psnr)/(right_psnr-left_psnr)
-            return math.exp(math.log(left_br)+(math.log(right_br)-math.log(left_br))*weight)
-    return curve[-1][1]
+    return prepare_br_psnr_curve(points)
 
 def select_target(psnr_low,psnr_high):
     return (psnr_low+psnr_high)/2
@@ -64,7 +52,7 @@ def summarize_field(result_dir,scope,title,relative_path):
         raise RuntimeError(f"{title}没有共同PSNR范围")
     target=select_target(psnr_low,psnr_high)
     comparable_methods=[method for method,curve in curves.items() if len(curve)>=2 and curve[0][0]<=target<=curve[-1][0]]
-    brs={method:interpolate(curves[method],target) for method in comparable_methods}
+    brs={method:interpolate_br_from_curve(curves[method],target) for method in comparable_methods}
     comparable_baselines=[method for method in baselines if method in brs]
     best_baseline=min(comparable_baselines,key=lambda method:brs[method])
     return {
@@ -87,6 +75,7 @@ def main():
     rows=[]
     for scope,fields in [("large",large_fields),("small",small_fields)]:
         for title,relative_path in fields:
+            # test0/UZ的BR--PSNR曲线很乱，不随误差界单调变化（见论文small-rd图），没法在共同PSNR处插值，所以跳过
             if title=="test0/UZ":
                 continue
             rows.append(summarize_field(result_dir,scope,title,relative_path))

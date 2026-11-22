@@ -19,4 +19,4 @@ export OMP_DYNAMIC=false
 export OMP_PLACES=cores
 export OMP_PROC_BIND=spread
 config_name="${1:-pb0_fig8_rd}"
-srun --ntasks=1 --cpus-per-task=64 --cpu-bind=cores python3 -u t1_start_c_code.py "${config_name}"
+srun --ntasks=1 --cpus-per-task=64 --cpu-bind=cores python3 -u t1_start_c_code.py "${config_name}" --skip-build

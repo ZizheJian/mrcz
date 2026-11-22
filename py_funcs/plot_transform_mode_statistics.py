@@ -14,7 +14,7 @@ from plot_style import apply_paper_style,paper_root
 from paperfig import MPL_POINTS_PER_INCH,PaperFigureSpec,add_panel_captions,align_xlabels,layout_panel_row,legend_above,legend_spacing_kwargs,save_paper_png,style_plot_axis
 
 sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from py_funcs.read_nekrs_header import read_nekrs_header
+from py_funcs.nekrs_file import NekrsFile
 
 DEFAULT_DATA_PATH="/anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data/hyuan/pb0.f00001"
 DEFAULT_OUTPUT=os.path.join(paper_root,"figs/6/transform-mode-statistics.png")
@@ -38,35 +38,17 @@ def parse_args():
     parser.add_argument("--mode-order",choices=("maximum","total"),default="total")
     return parser.parse_args()
 
-def field_offset(header,field):
-    base=136+header.file_element_num*4
-    value_bytes=header.file_element_num*header.element_size*header.word_size
-    if field=="P":
-        if "X" in header.variables:
-            base+=3*value_bytes
-        if "U" in header.variables:
-            base+=3*value_bytes
-        return base
-    raise ValueError(f"不支持的field: {field}")
-
+# 在文件中均匀取block_count段，每段连续block_elements个element，读出它们的P
 def read_sample(path,block_count,block_elements):
-    with open(path,"rb") as file_obj:
-        header=read_nekrs_header(file_obj)
-        if header.file_element_shape[0]!=header.file_element_shape[1] or header.file_element_shape[1]!=header.file_element_shape[2]:
-            raise ValueError("当前统计脚本要求三个element维度长度相同")
-        if block_elements>header.file_element_num:
-            raise ValueError("block-elements不能超过element总数")
-        starts=np.linspace(0,header.file_element_num-block_elements,block_count,dtype=np.int64)
-        dtype=np.dtype(header.np_dtype).newbyteorder(header.endian_mode)
-        offset=field_offset(header,"P")
-        chunks=[]
-        for start in starts:
-            file_obj.seek(offset+int(start)*header.element_size*header.word_size)
-            chunk=np.fromfile(file_obj,dtype=dtype,count=block_elements*header.element_size)
-            if chunk.size!=block_elements*header.element_size:
-                raise IOError(f"读取element block失败: start={start}")
-            chunks.append(chunk.reshape(block_elements,*header.c_element_shape))
-    return np.concatenate(chunks,axis=0).astype(np.float64),header
+    nekrs=NekrsFile(path)
+    if len(set(nekrs.element_shape))!=1:
+        raise ValueError("当前统计脚本要求三个element维度长度相同")
+    if block_elements>nekrs.element_num:
+        raise ValueError("block-elements不能超过element总数")
+    pressure=nekrs.field("P")
+    starts=np.linspace(0,nekrs.element_num-block_elements,block_count,dtype=np.int64)
+    chunks=[np.asarray(pressure[start:start+block_elements]).reshape(block_elements,*nekrs.element_shape) for start in starts]
+    return np.concatenate(chunks,axis=0).astype(np.float64),nekrs
 
 def build_forward_matrix(n,transform):
     if n==1:
@@ -118,10 +100,10 @@ def read_stream_rows(root,transform):
 
 def main():
     args=parse_args()
-    values,header=read_sample(args.data_path,args.block_count,args.block_elements)
+    values,nekrs=read_sample(args.data_path,args.block_count,args.block_elements)
     value_range=args.absolute_eb/args.relative_eb
-    matrix_dlt=build_forward_matrix(header.c_element_shape[0],"DLT")
-    matrix_dcht=build_forward_matrix(header.c_element_shape[0],"DChT")
+    matrix_dlt=build_forward_matrix(nekrs.element_shape[0],"DLT")
+    matrix_dcht=build_forward_matrix(nekrs.element_shape[0],"DChT")
     coeff_dlt=transform_elements(values,matrix_dlt)
     coeff_dcht=transform_elements(values,matrix_dcht)
     dlt=mode_statistics(coeff_dlt,value_range,args.absolute_eb*0.05,args.mode_order)
@@ -216,7 +198,7 @@ def main():
         for order in orders:
             writer.writerow([order,dlt[0][order],dcht[0][order],dlt[1][order],dlt[2][order],dcht[1][order],dcht[2][order],dlt[3][order],dcht[3][order]])
     print(f"sampled_elements={values.shape[0]}")
-    print(f"element_shape={header.c_element_shape}")
+    print(f"element_shape={nekrs.element_shape}")
     for order in orders:
         print(f"order={order} dlt_median={dlt[0][order]:.8e} dcht_median={dcht[0][order]:.8e} dlt_entropy={dlt[3][order]:.6f} dcht_entropy={dcht[3][order]:.6f}")
 

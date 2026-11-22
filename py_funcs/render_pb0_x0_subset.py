@@ -1,5 +1,4 @@
 import os
-import re
 
 import numpy as np
 from paraview import servermanager
@@ -10,7 +9,7 @@ from vtkmodules.vtkCommonCore import vtkPoints
 from vtkmodules.vtkCommonDataModel import vtkCellArray,vtkUnstructuredGrid
 from vtkmodules.vtkFiltersCore import vtkTriangleFilter
 
-from read_nekrs_header import read_nekrs_header
+from nekrs_file import NekrsFile
 
 input_path=os.environ.get("PB0_FIELD_FILE","/anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data/hyuan/pb0.f00001")
 field_name=os.environ.get("PB0_FIELD","P").upper()
@@ -23,48 +22,17 @@ plane_x=float(os.environ.get("PB0_PLANE_X","0"))
 selection_margin=float(os.environ.get("PB0_X_MARGIN","1e-6"))
 scan_chunk_size=int(os.environ.get("PB0_SCAN_CHUNK","20000"))
 
+# 打开NekRS文件，返回文件对象、节点坐标(element数,每个element的点数,3)和要画的field
 def open_coordinates_and_field(path):
-    with open(path,"rb") as input_file:
-        header=read_nekrs_header(input_file)
-        input_file.seek(header.file_element_num*4,os.SEEK_CUR)
-        data_offset=input_file.tell()
-    dtype=np.dtype(header.np_dtype).newbyteorder(header.endian_mode)
-    element_num=header.file_element_num
-    element_size=header.element_size
-    itemsize=dtype.itemsize
-    coordinates=None
-    field_values=None
-    variable_index=0
-    while variable_index<len(header.variables):
-        variable=header.variables[variable_index]
-        if variable=="X":
-            coordinates=np.memmap(path,dtype=dtype,mode="r",offset=data_offset,shape=(element_num,3,element_size))
-            data_offset+=element_num*3*element_size*itemsize
-        elif variable=="U":
-            data_offset+=element_num*3*element_size*itemsize
-        elif variable=="P":
-            if field_name=="P":field_values=np.memmap(path,dtype=dtype,mode="r",offset=data_offset,shape=(element_num,element_size))
-            data_offset+=element_num*element_size*itemsize
-        elif variable=="T":
-            if field_name=="T":field_values=np.memmap(path,dtype=dtype,mode="r",offset=data_offset,shape=(element_num,element_size))
-            data_offset+=element_num*element_size*itemsize
-        elif variable=="S":
-            scalar_match=re.match(r"S(\d{2})",header.variables[variable_index:])
-            if scalar_match is None:raise ValueError(f"无法解析被动标量说明：{header.variables}")
-            scalar_num=int(scalar_match.group(1))
-            data_offset+=element_num*scalar_num*element_size*itemsize
-            variable_index+=2
-        else:
-            raise ValueError(f"不支持的NekRS变量说明：{variable}")
-        variable_index+=1
-    if coordinates is None or field_values is None:raise ValueError(f"输入文件必须同时包含坐标X和field {field_name}")
-    return header,coordinates,field_values
+    nekrs=NekrsFile(path)
+    if "X" not in nekrs.fields or field_name not in nekrs.fields:raise ValueError(f"输入文件必须同时包含坐标X和field {field_name}")
+    return nekrs,nekrs.coordinates(),nekrs.field(field_name)
 
 def select_intersecting_elements(coordinates):
     selected=[]
     for start in range(0,len(coordinates),scan_chunk_size):
         stop=min(start+scan_chunk_size,len(coordinates))
-        x=np.asarray(coordinates[start:stop,0,:])
+        x=np.asarray(coordinates[start:stop,:,0])
         mask=(np.min(x,axis=1)<=plane_x+selection_margin)&(np.max(x,axis=1)>=plane_x-selection_margin)
         selected.append(np.flatnonzero(mask).astype(np.int64)+start)
         print(f"Scanned elements: {stop}/{len(coordinates)}, selected: {sum(len(ids) for ids in selected)}",flush=True)
@@ -80,11 +48,11 @@ def make_cell_template(shape):
                 cells.append((point_id(x,y,z),point_id(x+1,y,z),point_id(x+1,y+1,z),point_id(x,y+1,z),point_id(x,y,z+1),point_id(x+1,y,z+1),point_id(x+1,y+1,z+1),point_id(x,y+1,z+1)))
     return np.asarray(cells,dtype=np.int64)
 
-def make_grid(header,coordinates,field_values,selected):
-    points_per_element=header.element_size
-    points=np.ascontiguousarray(np.asarray(coordinates[selected,:,:]).transpose(0,2,1).reshape(-1,3))
+def make_grid(nekrs,coordinates,field_values,selected):
+    points_per_element=nekrs.element_size
+    points=np.ascontiguousarray(np.asarray(coordinates[selected,:,:]).reshape(-1,3))
     selected_values=np.ascontiguousarray(np.asarray(field_values[selected,:]).reshape(-1))
-    template=make_cell_template(header.file_element_shape)
+    template=make_cell_template(nekrs.element_shape[::-1])
     cells_per_element=len(template)
     cell_num=len(selected)*cells_per_element
     connectivity=np.empty(cell_num*8,dtype=np.int64)
@@ -111,18 +79,18 @@ def make_grid(header,coordinates,field_values,selected):
     print(f"Subset grid: elements={len(selected)}, points={len(points)}, cells={cell_num}",flush=True)
     return grid,(points,selected_values,connectivity,offsets,cell_types)
 
-header,coordinates,field_values=open_coordinates_and_field(input_path)
+nekrs,coordinates,field_values=open_coordinates_and_field(input_path)
 if field_values_path:
-    dtype=np.dtype(header.np_dtype).newbyteorder(header.endian_mode)
-    expected_size=header.file_element_num*header.element_size*dtype.itemsize
+    dtype=nekrs.dtype
+    expected_size=nekrs.element_num*nekrs.element_size*dtype.itemsize
     actual_size=os.path.getsize(field_values_path)
     if actual_size!=expected_size:raise RuntimeError(f"重建字段文件大小无效: expected={expected_size}, actual={actual_size}")
-    field_values=np.memmap(field_values_path,dtype=dtype,mode="r",shape=(header.file_element_num,header.element_size))
-print(f"Input: field={field_name}, elements={header.file_element_num}, shape={header.file_element_shape}, dtype={header.np_dtype}, values={field_values_path or input_path}",flush=True)
+    field_values=np.memmap(field_values_path,dtype=dtype,mode="r",shape=(nekrs.element_num,nekrs.element_size))
+print(f"Input: field={field_name}, elements={nekrs.element_num}, shape={nekrs.element_shape[::-1]}, dtype={nekrs.dtype}, values={field_values_path or input_path}",flush=True)
 if selected_input_path:
     selected=np.load(selected_input_path)
     if selected.ndim!=1 or selected.dtype.kind not in "iu":raise RuntimeError("selected element索引无效")
-    if len(selected)==0 or selected.min()<0 or selected.max()>=header.file_element_num:raise RuntimeError("selected element索引超出范围")
+    if len(selected)==0 or selected.min()<0 or selected.max()>=nekrs.element_num:raise RuntimeError("selected element索引超出范围")
     selected=selected.astype(np.int64,copy=False)
     print(f"Loaded selected elements: {len(selected)}",flush=True)
 else:
@@ -132,7 +100,7 @@ else:
         np.save(selected_output_path,selected)
         print(f"Saved selected elements: {selected_output_path}",flush=True)
 if len(selected)==0:raise RuntimeError("没有element与目标平面相交")
-grid,backing_arrays=make_grid(header,coordinates,field_values,selected)
+grid,backing_arrays=make_grid(nekrs,coordinates,field_values,selected)
 
 producer=TrivialProducer(registrationName="PB0 x-subset")
 producer.GetClientSideObject().SetOutput(grid)

@@ -197,13 +197,13 @@ MRCZ以每个element的局部变换表示作为预测模型，再单独编码逐
 - `third_party/pySEMTools/examples/data/tc_channel0.f00001`
 - `third_party/fld_pyutils/demos/data/test0.f00001`
 
-MFEM和Nektar++验证数据可重新生成：
+论文用到的两个MFEM数据集保存在`data/mfem/ex0`和`data/mfem/ex1`。Nektar++数据集用下面的命令生成：
 
 ```bash
 python3 generate_mfem_and_nektar_data.py
 ```
 
-脚本生成两个MFEM样例及Nektar++ cylinder VTU数据。论文中的两个大规模NekRS数据集不保存在Git仓库中，其位置通过实验JSON配置指定。
+脚本下载Nektar++ cylinder教程并转换成VTU。MFEM数据集只在缺失时才用MFEM的ex0和ex1重新生成。论文中的两个大规模NekRS数据集不保存在Git仓库中，其位置通过实验JSON配置指定。
 
 baseline通过未经修改的官方API接入。设一个partition包含`E`个element，每个element shape为`[N0,N1,N2]`，且`N=N0*N1*N2`，候选布局定义如下：
 

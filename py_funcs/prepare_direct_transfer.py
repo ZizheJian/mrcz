@@ -1,4 +1,5 @@
 import argparse,csv,hashlib,os
+from nekrs_file import NekrsFile
 
 PROJECT_ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_OUTPUT_ROOT="/anvil/projects/x-cis240192/x-zjian1-in-cis240192/unstructured-data/direct_transfer"
@@ -15,36 +16,11 @@ def parse_args():
     parser.add_argument("--dry-run",action="store_true")
     return parser.parse_args()
 
+# 每个field的字节数，以及每个field在文件中所在数据块的起点和它是块中第几个分量（标量为None）
 def read_header(path):
-    with open(path,"rb") as input_file:header=input_file.read(136)
-    if len(header)!=136:raise RuntimeError(f"{path}的NekRS header不足136字节")
-    terms=header[:132].decode("ascii").split()
-    if len(terms)<12 or terms[0]!="#std":raise RuntimeError(f"{path}的NekRS header格式无法识别")
-    word_size=int(terms[1])
-    shape=tuple(int(value) for value in terms[2:5])
-    element_num=int(terms[6])
-    variables=terms[11]
-    dimension=3 if shape[2]>1 else 2 if shape[1]>1 else 1
-    field_bytes=element_num*shape[0]*shape[1]*shape[2]*word_size
-    offset=136+element_num*4
-    fields={}
-    variable_index=0
-    while variable_index<len(variables):
-        variable=variables[variable_index]
-        if variable=="X":offset+=field_bytes*dimension
-        elif variable=="U":
-            for component,name in enumerate(("UX","UY","UZ")[:dimension]):fields[name]=(offset,component)
-            offset+=field_bytes*dimension
-        elif variable in ("P","T"):
-            fields[variable]=(offset,None)
-            offset+=field_bytes
-        elif variable=="S":
-            scalar_num=int(variables[variable_index+1:variable_index+3])
-            for scalar_index in range(scalar_num):
-                fields[f"S{scalar_index:02d}"]=(offset,None)
-                offset+=field_bytes
-            variable_index+=2
-        variable_index+=1
+    nekrs=NekrsFile(path)
+    field_bytes=nekrs.element_num*nekrs.element_size*nekrs.word_size
+    fields={name:(offset,None if component_num==1 else component_id) for name,(offset,component_num,component_id) in nekrs.block_offsets.items()}
     return {"field_bytes":field_bytes,"fields":fields}
 
 def hash_file(path):

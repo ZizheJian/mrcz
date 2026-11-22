@@ -5,9 +5,9 @@
 
 import csv
 import os
-import re
 import numpy as np
-from py_funcs.read_nekrs_header import read_nekrs_header
+from py_funcs.element_geometry import FACE_AXIS_AND_SIDE,corner_point_ids,face_center_keys,face_centers,gll_nodes
+from py_funcs.nekrs_file import NekrsFile
 
 data_path="/anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data/hyuan/pb0.f00001"
 requested_fields=("P",)
@@ -15,90 +15,31 @@ random_seed=0
 sample_element_num=100
 neighbor_scan_chunk_size=20000
 field_range_chunk_size=20000
-face_center_tol=1e-7
+face_center_tolerance=1e-7 # 面心取整的步长，取整后相同的两个面认为是同一个面
 result_directory="results/prediction_locality/P"
 entropy_relative_eb=1e-4
 
-# 角点顺序为000、001、010、011、100、101、110、111。
-face_corner_ids=((0,1,2,3),(0,1,4,5),(0,2,4,6),(1,3,5,7),(2,3,6,7),(4,5,6,7))
-# 每个面对应(法向轴,低侧/高侧)。
-face_axis_and_side=((0,0),(1,0),(2,0),(2,1),(1,1),(0,1))
-
+# 打开NekRS文件，返回文件对象、坐标和要测试的field
 def open_nekrs_fields(path,field_names):
-    def should_load(field_name):
-        return field_names is None or field_name in field_names
-
-    with open(path,"rb") as input_file:
-        header=read_nekrs_header(input_file)
-        input_file.seek(header.file_element_num*4,os.SEEK_CUR)
-        field_offset=input_file.tell()
-
-    dtype=np.dtype(header.np_dtype).newbyteorder(header.endian_mode)
-    element_num=header.file_element_num
-    element_size=header.element_size
-    itemsize=dtype.itemsize
-    loaded_fields={}
-    coordinates=None
-    variable_index=0
-    while variable_index<len(header.variables):
-        variable=header.variables[variable_index]
-        if variable=="X":
-            raw=np.memmap(path,dtype=dtype,mode="r",offset=field_offset,shape=(element_num,3,element_size))
-            coordinates=raw.transpose(0,2,1)
-            field_offset+=element_num*3*element_size*itemsize
-        elif variable=="U":
-            raw=np.memmap(path,dtype=dtype,mode="r",offset=field_offset,shape=(element_num,3,element_size))
-            for component_id,name in enumerate(("UX","UY","UZ")):
-                if should_load(name):
-                    loaded_fields[name]=raw[:,component_id,:]
-            field_offset+=element_num*3*element_size*itemsize
-        elif variable in ("P","T"):
-            if should_load(variable):
-                loaded_fields[variable]=np.memmap(path,dtype=dtype,mode="r",offset=field_offset,shape=(element_num,element_size))
-            field_offset+=element_num*element_size*itemsize
-        elif variable=="S":
-            scalar_match=re.match(r"S(\d{2})",header.variables[variable_index:])
-            if scalar_match is None:
-                raise ValueError(f"无法解析被动标量说明：{header.variables}")
-            scalar_num=int(scalar_match.group(1))
-            for scalar_id in range(scalar_num):
-                name=f"S{scalar_id:02d}"
-                if should_load(name):
-                    loaded_fields[name]=np.memmap(path,dtype=dtype,mode="r",offset=field_offset,shape=(element_num,element_size))
-                field_offset+=element_num*element_size*itemsize
-            variable_index+=2
-        else:
-            raise ValueError(f"不支持的NekRS变量说明：{variable}")
-        variable_index+=1
-
-    if coordinates is None:
-        raise ValueError("文件不包含坐标场X")
-    if not loaded_fields:
+    nekrs=NekrsFile(path)
+    if "X" not in nekrs.fields or nekrs.dimension!=3:
+        raise ValueError("需要包含坐标场X的3D NekRS文件")
+    fields={name:nekrs.field(name) for name in field_names if name in nekrs.fields}
+    if not fields:
         raise ValueError("文件不包含任何指定field")
-    if field_names is not None:
-        missing_fields=[field_name for field_name in field_names if field_name not in loaded_fields]
-        if missing_fields:
-            print(f"警告：文件不包含这些指定field，将跳过：{missing_fields}")
-    if os.path.getsize(path)<field_offset:
-        raise ValueError("文件长度小于header所描述的数据长度")
-    print(f"本次测试field：{list(loaded_fields)}")
-    return header,coordinates,loaded_fields
-
-def get_corner_positions(n):
-    n2=n*n
-    return np.array((0,n-1,(n-1)*n,n2-1,(n-1)*n2,(n-1)*n2+n-1,(n-1)*n2+(n-1)*n,n**3-1),dtype=np.int64)
-
-def quantize_face_centers(face_centers):
-    return np.rint(face_centers/face_center_tol).astype(np.int64)
+    missing_fields=[name for name in field_names if name not in fields]
+    if missing_fields:
+        print(f"警告：文件不包含这些指定field，将跳过：{missing_fields}")
+    print(f"本次测试field：{list(fields)}")
+    return nekrs,nekrs.coordinates(),fields
 
 def hash_quantized_centers(quantized_centers):
     unsigned=quantized_centers.astype(np.uint64,copy=False)
     return ((unsigned[...,0]*np.uint64(0x9E3779B185EBCA87))^(unsigned[...,1]*np.uint64(0xC2B2AE3D27D4EB4F))^(unsigned[...,2]*np.uint64(0x165667B19E3779F9)))
 
-def find_sample_neighbors(coordinates,corner_positions,sample_element_ids):
-    sample_corners=np.asarray(coordinates[sample_element_ids[:,None],corner_positions[None,:],:])
-    sample_face_centers=np.stack([np.mean(sample_corners[:,face_ids,:],axis=1,dtype=np.float64) for face_ids in face_corner_ids],axis=1)
-    sample_keys=quantize_face_centers(sample_face_centers)
+def find_sample_neighbors(coordinates,corner_ids,sample_element_ids):
+    sample_corners=np.asarray(coordinates[sample_element_ids[:,None],corner_ids[None,:],:])
+    sample_keys=face_center_keys(face_centers(sample_corners),face_center_tolerance)
     target_faces={}
     for sample_index,element_id in enumerate(sample_element_ids):
         for face_id in range(6):
@@ -110,9 +51,8 @@ def find_sample_neighbors(coordinates,corner_positions,sample_element_ids):
     element_num=len(coordinates)
     for element_start in range(0,element_num,neighbor_scan_chunk_size):
         element_stop=min(element_start+neighbor_scan_chunk_size,element_num)
-        chunk_corners=np.asarray(coordinates[element_start:element_stop,corner_positions,:])
-        chunk_face_centers=np.stack([np.mean(chunk_corners[:,face_ids,:],axis=1,dtype=np.float64) for face_ids in face_corner_ids],axis=1)
-        chunk_keys=quantize_face_centers(chunk_face_centers)
+        chunk_corners=np.asarray(coordinates[element_start:element_stop,corner_ids,:])
+        chunk_keys=face_center_keys(face_centers(chunk_corners),face_center_tolerance)
         chunk_hashes=hash_quantized_centers(chunk_keys)
         for local_element_id,face_id in np.argwhere(np.isin(chunk_hashes,target_hashes)):
             element_id=element_start+int(local_element_id)
@@ -126,7 +66,7 @@ def find_sample_neighbors(coordinates,corner_positions,sample_element_ids):
     return neighbors
 
 def get_face_layer(element,face_id,depth):
-    axis,side=face_axis_and_side[face_id]
+    axis,side=FACE_AXIS_AND_SIDE[face_id]
     layer_index=depth if side==0 else element.shape[axis]-1-depth
     return np.take(element,layer_index,axis=axis)
 
@@ -141,10 +81,6 @@ def get_face_point_mapping(coordinate_a,face_a,coordinate_b,face_b):
     if np.max(distances)>match_tolerance or len(np.unique(mapping))!=len(mapping):
         raise ValueError(f"公共面点没有一一重合：最大距离={np.max(distances)}，容差={match_tolerance}")
     return mapping
-
-def get_reference_nodes(n):
-    interior=np.polynomial.legendre.Legendre.basis(n-1).deriv().roots()
-    return np.concatenate(([-1.0],interior,[1.0]))
 
 def get_lagrange_weights(reference_positions,target_positions):
     reference_positions=np.asarray(reference_positions,dtype=np.float64)
@@ -298,22 +234,22 @@ def write_results(rows,path):
     print(f"结果已写入{path}")
 
 def run_experiment():
-    header,coordinates,fields=open_nekrs_fields(data_path,requested_fields)
-    if len(header.c_element_shape)!=3 or len(set(header.c_element_shape))!=1:
-        raise ValueError(f"只支持三个方向尺寸相同的3D element：{header.c_element_shape}")
-    n=header.c_element_shape[0]
+    nekrs,coordinates,fields=open_nekrs_fields(data_path,requested_fields)
+    if len(set(nekrs.element_shape))!=1:
+        raise ValueError(f"只支持三个方向尺寸相同的3D element：{nekrs.element_shape}")
+    n=nekrs.element_shape[0]
     if n<8:
         raise ValueError(f"中央4x4 cubic预测要求每个方向至少有8个点，当前为{n}")
     target_indices=np.arange(2,n-2,dtype=np.int64)
     if len(target_indices)!=n-4:
         raise RuntimeError("目标索引构造失败")
-    reference_nodes=get_reference_nodes(n)
+    reference_nodes=gll_nodes(n)
     field_ranges=get_global_field_ranges(fields)
     rng=np.random.default_rng(random_seed)
-    sample_element_ids=np.sort(rng.choice(header.file_element_num,size=min(sample_element_num,header.file_element_num),replace=False))
-    print(f"element尺寸：{header.c_element_shape}")
+    sample_element_ids=np.sort(rng.choice(nekrs.element_num,size=min(sample_element_num,nekrs.element_num),replace=False))
+    print(f"element尺寸：{nekrs.element_shape}")
     print(f"随机抽取{len(sample_element_ids)}个element")
-    neighbors=find_sample_neighbors(coordinates,get_corner_positions(n),sample_element_ids)
+    neighbors=find_sample_neighbors(coordinates,corner_point_ids(n),sample_element_ids)
 
     unique_pairs={}
     for element_a,neighbor_list in neighbors.items():

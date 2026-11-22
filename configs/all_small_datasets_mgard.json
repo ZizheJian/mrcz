@@ -85,8 +85,8 @@
   },
   {
     "name":"mfem_ex0_mgard_uniform",
-    "data_path":"build/mfem_build/examples/ex0examples/sol.gf",
-    "mesh_path":"build/mfem_build/examples/ex0examples/mesh.mesh",
+    "data_path":"data/mfem/ex0/sol.gf",
+    "mesh_path":"data/mfem/ex0/mesh.mesh",
     "format":"mfem",
     "field_list":["no_name_field"],
     "eb_mode":"REL",
@@ -100,8 +100,8 @@
   },
   {
     "name":"mfem_ex0_mgard_gll",
-    "data_path":"build/mfem_build/examples/ex0examples/sol.gf",
-    "mesh_path":"build/mfem_build/examples/ex0examples/mesh.mesh",
+    "data_path":"data/mfem/ex0/sol.gf",
+    "mesh_path":"data/mfem/ex0/mesh.mesh",
     "format":"mfem",
     "field_list":["no_name_field"],
     "eb_mode":"REL",
@@ -115,8 +115,8 @@
   },
   {
     "name":"mfem_ex1_mgard_uniform",
-    "data_path":"build/mfem_build/examples/ex1examples/sol.gf",
-    "mesh_path":"build/mfem_build/examples/ex1examples/refined.mesh",
+    "data_path":"data/mfem/ex1/sol.gf",
+    "mesh_path":"data/mfem/ex1/refined.mesh",
     "format":"mfem",
     "field_list":["no_name_field"],
     "eb_mode":"REL",
@@ -130,8 +130,8 @@
   },
   {
     "name":"mfem_ex1_mgard_gll",
-    "data_path":"build/mfem_build/examples/ex1examples/sol.gf",
-    "mesh_path":"build/mfem_build/examples/ex1examples/refined.mesh",
+    "data_path":"data/mfem/ex1/sol.gf",
+    "mesh_path":"data/mfem/ex1/refined.mesh",
     "format":"mfem",
     "field_list":["no_name_field"],
     "eb_mode":"REL",

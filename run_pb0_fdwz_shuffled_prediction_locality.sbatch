@@ -19,6 +19,3 @@ export OMP_DYNAMIC=false
 export OMP_PLACES=cores
 export OMP_PROC_BIND=spread
 srun --ntasks=1 --cpus-per-task=16 --cpu-bind=cores python3 -u t1_start_c_code.py pb0_fdwz_prediction_locality --skip-build
-rm -f /anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data/hyuan/pb0.f00001_P.FDWZ-ablation
-rm -f /anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data/hyuan/pb0.f00001_header.mrcz
-rm -f /anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data/hyuan/pb0.f00001.FDWZ-ablation.bin

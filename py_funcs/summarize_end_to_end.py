@@ -24,6 +24,7 @@ def summarize_dataset(project_root,result_dir,dataset,config):
         row=selected_throughput_row(throughput_path,config["rel_eb"],config["cpus"])
         for method in methods:
             method_row=row
+            # MGARD-X内存需求大，大数据集上只在8核下测了吞吐率。这里按理想线性加速换算到config中的CPU数，与论文中的说明一致
             if method=="MGARD-1D":
                 mgard_path=os.path.join(project_root,"results","small_core_throughput",config["rd_dir"],f"{config['rd_prefix']}_{field}_throughput.csv")
                 method_row=selected_throughput_row(mgard_path,config["rel_eb"],8)
@@ -64,6 +65,7 @@ def summarize_dataset(project_root,result_dir,dataset,config):
             transfer_times=[raw_bytes/speed for speed in speeds]
             summaries.append({"Dataset":dataset,"REL EB":config["rel_eb"],"Method":"Direct","Allocated CPUs":0,"Active Backend CPUs":0,"Fields":len(config["fields"]),"Raw Bytes":raw_bytes,"Compressed Bytes":raw_bytes,"Compression Ratio":1.0,"Compression Time":0.0,"Transfer Time Trial 1":transfer_times[0],"Transfer Time Trial 2":transfer_times[1],"Transfer Time Trial 3":transfer_times[2],"Transfer Time Mean":statistics.mean(transfer_times),"Transfer Time Median":statistics.median(transfer_times),"Transfer Time Std Dev":statistics.stdev(transfer_times),"Decompression Time":0.0,"End-to-end Time Min":min(transfer_times),"End-to-end Time Median":statistics.median(transfer_times),"End-to-end Time Max":max(transfer_times)})
         else:
+            # 还没有直接传输的测速数据时，也写一行全0的Direct占位，后续脚本可以按固定的行解析
             summaries.append({"Dataset":dataset,"REL EB":config["rel_eb"],"Method":"Direct","Allocated CPUs":0,"Active Backend CPUs":0,"Fields":len(config["fields"]),"Raw Bytes":raw_bytes,"Compressed Bytes":raw_bytes,"Compression Ratio":1.0,"Compression Time":0.0,"Transfer Time Trial 1":0.0,"Transfer Time Trial 2":0.0,"Transfer Time Trial 3":0.0,"Transfer Time Mean":0.0,"Transfer Time Median":0.0,"Transfer Time Std Dev":0.0,"Decompression Time":0.0,"End-to-end Time Min":0.0,"End-to-end Time Median":0.0,"End-to-end Time Max":0.0})
     summaries.sort(key=lambda row:row["End-to-end Time Median"])
     for rank,row in enumerate(summaries,1):
