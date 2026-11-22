@@ -24,5 +24,4 @@
 
 ## 清理（待决定）
 
-- [ ] 删除2026-09-29运行MGARD后留在数据旁边的压缩文件，是当时的清理bug留下的：`third_party/pySEMTools/examples/data`（57个，60 MB）、`third_party/flow-stability-cylinder/tutorial/base`（15个，5 MB）、`build/mfem_build/examples/ex0examples`和`ex1examples`（20个，49 MB）。
 - [ ] 删除`element-data/viral-flamespeed/jicf0.f00000.MRCZ.bin`（12.96 MB，只有header和element map），和已删掉的pb0残留一样，是旧代码只解压部分field时留下的。
