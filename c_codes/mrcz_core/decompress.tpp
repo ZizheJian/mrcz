@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <type_traits>
@@ -89,6 +90,9 @@ namespace mrcz
             string output_path=params.reconstructed_output_path;
             if (params.fields_to_process.size()>1)
                 output_path+="_"+field;
+            filesystem::path output_directory=filesystem::path(output_path).parent_path();
+            if (!output_directory.empty())
+                filesystem::create_directories(output_directory); // 输出目录不存在时先创建
             ofstream reconstructed_file(output_path,ios::binary);
             if (!reconstructed_file)
                 throw runtime_error("无法创建重建字段文件: "+output_path);

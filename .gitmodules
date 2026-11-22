@@ -56,3 +56,6 @@
 [submodule "third_party/marin_dlt_truncation"]
 	path = third_party/marin_dlt_truncation
 	url = https://github.com/ZizheJian/marin_dlt_truncation.git
+[submodule "third_party/experiment_launcher"]
+	path = third_party/experiment_launcher
+	url = https://github.com/ZizheJian/experiment_launcher.git

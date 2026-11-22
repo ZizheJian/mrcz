@@ -28,7 +28,7 @@ High-order element data consist of many elements with irregular global connectiv
 | `third_party/` | Git submodules for baselines, simulation frameworks, and data readers |
 | `t1_start_c_code.py` | Main experiment driver |
 | `generate_mfem_and_nektar_data.py` | Generates the MFEM and Nektar++ test data |
-| `run_*.sbatch` | Slurm scripts used for the large-scale experiments |
+| `run_*.sbatch` | Slurm jobs for scripts other than `t1_start_c_code.py` |
 
 ## Requirements
 
@@ -147,6 +147,25 @@ A configuration entry looks like this:
 }
 ```
 
+When the top level of a configuration is a task list, the experiment runs directly on the current machine. Large experiments run as Slurm jobs, and their configurations use an object at the top level that keeps the resources next to the tasks:
+
+```json
+{
+  "slurm":{"partition":"shared","cpus":64,"time":"00:15:00"},
+  "tasks":[ ... ]
+}
+```
+
+`slurm` gives the partition, the number of CPUs (a power of 2) and the time limit, plus `"exclusive":true` when a timing experiment needs the whole node. Memory comes with the CPUs and is not requested separately. The time limits are estimated from earlier runs and should be updated after reruns. Submit with `--submit`:
+
+```bash
+python3 t1_start_c_code.py pb0_fig8_alpha_sweep --submit
+```
+
+t1 builds on the login node first and then submits with sbatch. The job runs the same t1 with `--skip-build` and writes its log to `results/slurm/`. Reading and checking configurations and submitting jobs are handled by the submodule `third_party/experiment_launcher`.
+
+`--install-dir` sets the MRCZ install directory, used both for installing and for running, and defaults to `install`. To keep changing and rebuilding the code after a submission, give that submission its own directory, for example `--install-dir install_fig8`, so the queued job does not pick up later builds.
+
 ### Using the C++ Library
 
 External CMake projects can link the header-only core:
@@ -248,8 +267,8 @@ python3 py_funcs/plot_transfer_size_time.py
 The visualization figure also requires reconstructed fields and ParaView slices:
 
 ```bash
-reconstruct_job=$(sbatch --parsable run_visualization_cr33_reconstruct.sbatch)
-sbatch --dependency=afterok:${reconstruct_job} run_visualization_cr33_render.sbatch
+python3 t1_start_c_code.py visualization_cr33_reconstruct_T --submit # prints the job ID
+sbatch --dependency=afterok:<job ID> run_visualization_cr33_render.sbatch
 ```
 
 The rendering job saves 1200 dpi master panels of the original field and the seven methods in `results/visualization/cr33_panel_masters/` and downsamples them to the 300 dpi paper figure. To adjust only the layout, skip reconstruction and slicing:

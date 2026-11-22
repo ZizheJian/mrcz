@@ -28,7 +28,7 @@
 | `third_party/` | baseline、模拟框架和数据读取工具的git submodule |
 | `t1_start_c_code.py` | 主实验入口 |
 | `generate_mfem_and_nektar_data.py` | 生成MFEM与Nektar++验证数据 |
-| `run_*.sbatch` | 大规模实验使用的Slurm脚本 |
+| `run_*.sbatch` | 运行`t1_start_c_code.py`以外脚本的Slurm作业 |
 
 ## 环境要求
 
@@ -147,6 +147,25 @@ python3 t1_start_c_code.py configs/all_small_datasets.json
 }
 ```
 
+config顶层是task列表时，实验在当前机器上直接运行。大数据实验需要提交成Slurm作业，这时把顶层写成object，资源和task写在一起：
+
+```json
+{
+  "slurm":{"partition":"shared","cpus":64,"time":"00:15:00"},
+  "tasks":[ ... ]
+}
+```
+
+`slurm`中写分区、CPU数（必须是2的幂）和时长，计时实验需要独占节点时再加`"exclusive":true`。内存按CPU数分配，不单独申请。时长按以往实验的耗时估计，重新跑过以后应更新。加`--submit`提交：
+
+```bash
+python3 t1_start_c_code.py pb0_fig8_alpha_sweep --submit
+```
+
+t1先在登录节点上编译，再用sbatch提交，作业里运行同一个t1并加上`--skip-build`，日志写到`results/slurm/`。config的读取、检查和作业提交由子模块`third_party/experiment_launcher`完成。
+
+`--install-dir`指定MRCZ的安装目录，编译时装到这里，运行时也用这里的程序，默认是`install`。提交作业以后还要修改代码重新编译时，给这次提交指定一个单独的目录，例如`--install-dir install_fig8`，排队中的作业就不会用到之后编译的程序。
+
 ### 作为C++库使用
 
 外部C++项目可以通过CMake导入header-only核心：
@@ -250,8 +269,8 @@ python3 py_funcs/plot_transfer_size_time.py
 可视化图还需要重建场和ParaView切片中间文件：
 
 ```bash
-reconstruct_job=$(sbatch --parsable run_visualization_cr33_reconstruct.sbatch)
-sbatch --dependency=afterok:${reconstruct_job} run_visualization_cr33_render.sbatch
+python3 t1_start_c_code.py visualization_cr33_reconstruct_T --submit # 输出中有作业号
+sbatch --dependency=afterok:<作业号> run_visualization_cr33_render.sbatch
 ```
 
 渲染任务会在`results/visualization/cr33_panel_masters/`保存原图和七种方法的1200 dpi单子图母版，并从这些母版缩小生成300 dpi论文图。以后只调整版式时可以跳过重建和ParaView切片：
