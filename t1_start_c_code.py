@@ -1,4 +1,4 @@
-import argparse,csv,glob,json,os,shlex,shutil
+import argparse,csv,glob,json,os,shutil
 from third_party.get_max_cpus.py_codes.get_max_cpus import get_max_cpus
 from third_party.run_command.run_command import run_command
 from third_party.csv_tools.py_codes.write_csv_item import write_csv_item
@@ -66,7 +66,7 @@ def parse_named_values(text):
     return values
 
 # 解压程序为每个field打印一行"Field= P, abs_eb= ..., BR= ..., max_err= ... (x%), ..., PSNR= ... dB"。
-# 返回{field:{"BR":...,"PSNR":...,"max_err":...,"max_err_ratio":...}}，max_err_ratio是最大误差除以绝对误差界
+# 返回{field:{"BR":...,"PSNR":...,"max_err_ratio":...}}，max_err_ratio是最大误差除以绝对误差界，即括号里的百分比除以100
 def parse_rate_distortion(output):
     results={}
     for line in lines_starting_with(output,"Field= "):
@@ -74,7 +74,7 @@ def parse_rate_distortion(output):
         if "BR" not in values or "PSNR" not in values:
             continue
         ratio_text=line.split("max_err=",1)[1].split("(",1)[1].split("%",1)[0]
-        results[values["Field"]]={"BR":float(values["BR"]),"PSNR":float(values["PSNR"]),"max_err":float(values["max_err"]),"max_err_ratio":float(ratio_text)/100}
+        results[values["Field"]]={"BR":float(values["BR"]),"PSNR":float(values["PSNR"]),"max_err_ratio":float(ratio_text)/100}
     return results
 
 # 每个field一行"Field= P, compression bandwidth per cpu= ... MB/s"，task为compression或decompression
@@ -130,13 +130,12 @@ def validate_parsed_fields(results,expected_fields,result_name,optional_fields=N
     if missing_fields:
         raise RuntimeError(f"未能解析{result_name}: {','.join(missing_fields)}")
 
-def add_extra_parameters(command_list,extra_parameters):
+# config中extra_parameters的每一项变成一个命令行选项：名字前补"-"，布尔值写成true或false
+def extra_parameter_arguments(extra_parameters):
+    arguments=[]
     for name,value in extra_parameters.items():
-        option=name if name.startswith("-") else "-"+name
-        if isinstance(value,bool):
-            value=str(value).lower()
-        command_list=[f"{command} {shlex.quote(option)} {shlex.quote(str(value))}" for command in command_list]
-    return command_list
+        arguments+=[name if name.startswith("-") else "-"+name,str(value).lower() if isinstance(value,bool) else value]
+    return arguments
 
 config_keys={"name","data_path","mesh_path","format","field_list","eb_mode","eb_list","method_list","max_cpus_list","partition_num","elements",
              "extra_parameters","csv_path","prediction_locality_csv_path","compression_only","trials","cleanup_after_each_test"}
@@ -163,51 +162,36 @@ def prepare_tasks(json_path,cleanup_override):
         prepared_tasks.append(config)
     return prepared_tasks
 
+# 用CMake配置、编译并安装一个项目，路径都相对于项目根目录。configure_once为True时，已经配置过就不再重新配置
+def cmake_build_and_install(source_path,build_path,install_path,options,build_max_cpus,silent_build,configure_once=True):
+    source_path,build_path,install_path=(os.path.join(project_root,path) for path in (source_path,build_path,install_path))
+    os.makedirs(build_path,exist_ok=True)
+    if not configure_once or not os.path.exists(os.path.join(build_path,"CMakeCache.txt")):
+        run_command(["cmake","-S",source_path,"-B",build_path,f"-DCMAKE_INSTALL_PREFIX={install_path}",*options],silent=silent_build)
+    run_command(["cmake","--build",build_path,"--parallel",build_max_cpus],silent=silent_build)
+    run_command(["cmake","--install",build_path],silent=silent_build)
+
 # 编译并安装MFEM。generate_mfem_and_nektar_data.py也调用这个函数，两处使用同样的编译选项
 def build_mfem(build_max_cpus,silent_build):
-    mfem_source_path=os.path.join(project_root,"third_party/mfem")
-    mfem_build_path=os.path.join(project_root,"build/mfem_build")
-    mfem_install_path=os.path.join(project_root,"install/mfem_install")
-    os.makedirs(mfem_build_path,exist_ok=True)
-    if not os.path.exists(os.path.join(mfem_build_path,"CMakeCache.txt")):
-        run_command(f"cmake -S \"{mfem_source_path}\" -B \"{mfem_build_path}\" -DCMAKE_INSTALL_PREFIX=\"{mfem_install_path}\" -DCMAKE_BUILD_TYPE=Release -DMFEM_ENABLE_TESTING=OFF -DMFEM_ENABLE_EXAMPLES=OFF -DMFEM_ENABLE_MINIAPPS=OFF",silent=silent_build)
-    run_command(f"cmake --build {mfem_build_path} --parallel {build_max_cpus}",silent=silent_build)
-    run_command(f"cmake --install {mfem_build_path}",silent=silent_build)
+    cmake_build_and_install("third_party/mfem","build/mfem_build","install/mfem_install",["-DCMAKE_BUILD_TYPE=Release","-DMFEM_ENABLE_TESTING=OFF","-DMFEM_ENABLE_EXAMPLES=OFF","-DMFEM_ENABLE_MINIAPPS=OFF"],build_max_cpus,silent_build)
 
 # formats是这次实验用到的数据格式。默认只编译NekRS格式，用到MFEM或Nektar++时才打开对应的编译开关。开关只打开不关闭，避免不同实验交替运行时反复重编
 def build_project(build_max_cpus,silent_build,formats):
     # SPERR的CMakeLists无法由主项目直接安装，需要单独构建和安装。
-    sperr_source_path=os.path.join(project_root,"third_party/sperr")
-    sperr_build_path=os.path.join(project_root,"build/sperr_build")
-    sperr_install_path=os.path.join(project_root,"install/sperr_install")
-    os.makedirs(sperr_build_path,exist_ok=True)
-    if not os.path.exists(os.path.join(sperr_build_path,"CMakeCache.txt")):
-        run_command(f"cmake -S \"{sperr_source_path}\" -B \"{sperr_build_path}\" -DCMAKE_INSTALL_PREFIX=\"{sperr_install_path}\" -DBUILD_SHARED_LIBS=OFF",silent=silent_build)
-    run_command(f"cmake --build {sperr_build_path} --parallel {build_max_cpus}",silent=silent_build)
-    run_command(f"cmake --install {sperr_build_path}",silent=silent_build)
+    cmake_build_and_install("third_party/sperr","build/sperr_build","install/sperr_install",["-DBUILD_SHARED_LIBS=OFF"],build_max_cpus,silent_build)
     if "mfem" in formats:
         build_mfem(build_max_cpus,silent_build)
     if shutil.which("protoc") is None:
         raise RuntimeError("构建MGARD前需要可用的protobuf和protoc；在Anvil上请先运行module load protobuf/3.11.4")
-    mgard_source_path=os.path.join(project_root,"third_party/MGARD")
-    mgard_build_path=os.path.join(project_root,"build/mgard_serial")
-    mgard_install_path=os.path.join(project_root,"install/mgard_install")
-    os.makedirs(mgard_build_path,exist_ok=True)
-    if not os.path.exists(os.path.join(mgard_build_path,"CMakeCache.txt")):
-        run_command(f"cmake -S \"{mgard_source_path}\" -B \"{mgard_build_path}\" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=\"{mgard_install_path}\" -DMGARD_ENABLE_SERIAL=ON -DMGARD_ENABLE_OPENMP=OFF -DMGARD_ENABLE_CUDA=OFF -DMGARD_ENABLE_HIP=OFF -DMGARD_ENABLE_SYCL=OFF -DMGARD_ENABLE_MDR=OFF -DMGARD_ENABLE_UNSTRUCTURED=OFF -DMGARD_ENABLE_BENCHMARKS=OFF -DMGARD_ENABLE_DOCS=OFF -DBUILD_TESTING=OFF",silent=silent_build)
-    run_command(f"cmake --build {mgard_build_path} --parallel {build_max_cpus}",silent=silent_build)
-    run_command(f"cmake --install {mgard_build_path}",silent=silent_build)
-    main_source_path=os.path.join(project_root,"c_codes")
-    main_build_path=os.path.join(project_root,"build")
-    main_install_path=os.path.join(project_root,"install")
-    os.makedirs(main_build_path,exist_ok=True)
-    format_options=("-DMRCZ_WITH_MFEM=ON " if "mfem" in formats else "")+("-DMRCZ_WITH_NEKTARPP=ON " if "nektar++" in formats else "")
-    run_command(f"cmake -S \"{main_source_path}\" -B \"{main_build_path}\" {format_options}-DCMAKE_INSTALL_PREFIX=\"{main_install_path}\"",silent=silent_build)
-    run_command(f"cmake --build {main_build_path} --parallel {build_max_cpus}",silent=silent_build)
-    run_command(f"cmake --install {main_build_path}",silent=silent_build)
+    mgard_options=["-DCMAKE_BUILD_TYPE=Release","-DMGARD_ENABLE_SERIAL=ON","-DMGARD_ENABLE_OPENMP=OFF","-DMGARD_ENABLE_CUDA=OFF","-DMGARD_ENABLE_HIP=OFF","-DMGARD_ENABLE_SYCL=OFF","-DMGARD_ENABLE_MDR=OFF","-DMGARD_ENABLE_UNSTRUCTURED=OFF","-DMGARD_ENABLE_BENCHMARKS=OFF","-DMGARD_ENABLE_DOCS=OFF","-DBUILD_TESTING=OFF"]
+    cmake_build_and_install("third_party/MGARD","build/mgard_serial","install/mgard_install",mgard_options,build_max_cpus,silent_build)
+    format_options=(["-DMRCZ_WITH_MFEM=ON"] if "mfem" in formats else [])+(["-DMRCZ_WITH_NEKTARPP=ON"] if "nektar++" in formats else [])
+    cmake_build_and_install("c_codes","build","install",format_options,build_max_cpus,silent_build,configure_once=False)
 
 def run_experiment(json_path,build_before_test=True,build_max_cpus=None,silent_build=False,cleanup_override=False):
     prepared_tasks=prepare_tasks(json_path,cleanup_override)
+    compress_path=os.path.join(project_root,"install/bin/mrcz_compress")
+    decompress_path=os.path.join(project_root,"install/bin/mrcz_decompress")
     if build_before_test:
         build_project(get_max_cpus(8) if build_max_cpus is None else build_max_cpus,silent_build,{config["format"] for config in prepared_tasks})
     for config in prepared_tasks:
@@ -239,22 +223,18 @@ def run_experiment(json_path,build_before_test=True,build_max_cpus=None,silent_b
             for eb in eb_list:
                 for max_cpus in max_cpus_list:
                     for trial in range(1,trials+1):
-                        command_list=[os.path.join(project_root,"install/bin/mrcz_compress"),os.path.join(project_root,"install/bin/mrcz_decompress")]
-                        if format in ["nekrs","nektar++"]:
-                            command_list=[f"{shlex.quote(command)} -format {shlex.quote(format)} -i {shlex.quote(data_path)}" for command in command_list]
-                        elif format=="mfem":
-                            command_list=[f"{shlex.quote(command)} -format {shlex.quote(format)} -i {shlex.quote(data_path)} -mesh {shlex.quote(mesh_path)}" for command in command_list] # type: ignore
-                        command_list=[f"{command} -M {shlex.quote(eb_mode)} {eb} -method {shlex.quote(method)}" for command in command_list]
-                        command_list=[f"{command} -max-cpus {max_cpus}" for command in command_list]
+                        # 压缩和解压程序使用同样的参数。run_command接受参数列表，数字和路径会自动转成字符串，不经过shell，也就不用处理引号
+                        arguments=["-format",format,"-i",data_path]
+                        if format=="mfem":
+                            arguments+=["-mesh",mesh_path]
+                        arguments+=["-M",eb_mode,eb,"-method",method,"-max-cpus",max_cpus]
                         if partition_num is not None:
-                            command_list=[f"{command} -partition-num {partition_num}" for command in command_list]
+                            arguments+=["-partition-num",partition_num]
                         if elements is not None:
-                            command_list=[f"{command} -elements {shlex.quote(str(elements))}" for command in command_list]
-                        if fields is not None:
-                            fields_argument=shlex.quote("["+",".join(fields)+"]")
-                            command_list=[f"{command} -fields {fields_argument}" for command in command_list] # type: ignore
-                        command_list=add_extra_parameters(command_list,extra_parameters)
-                        compression_output=run_command(command_list[0])
+                            arguments+=["-elements",elements]
+                        arguments+=["-fields","["+",".join(fields)+"]"]
+                        arguments+=extra_parameter_arguments(extra_parameters)
+                        compression_output=run_command([compress_path]+arguments)
                         constant_fields={field for field in fields if f"Field {field} is compressed as constant:" in compression_output}
                         if prediction_locality_csv_path is not None:
                             if len(fields)!=1 or eb_mode!="REL":
@@ -264,7 +244,7 @@ def run_experiment(json_path,build_before_test=True,build_max_cpus=None,silent_b
                             if cleanup_after_each_test:
                                 cleanup_test_outputs(data_path,method,fields)
                             continue
-                        decompression_output=run_command(command_list[1])
+                        decompression_output=run_command([decompress_path]+arguments)
                         compression_throughput=parse_field_throughput(compression_output,"compression")
                         decompression_throughput=parse_field_throughput(decompression_output,"decompression")
                         stream_bitrates=parse_mrcz_stream_bitrates(compression_output)
@@ -289,8 +269,7 @@ def run_experiment(json_path,build_before_test=True,build_max_cpus=None,silent_b
                             rate_distortion_path=f"{csv_file_prefix}_{field}.csv"
                             write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_BR",result["BR"])
                             write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_PSNR",result["PSNR"])
-                            # 最大误差及它与误差界之比，用来检查不保证误差界的方法（例如Marin）超界多少
-                            write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_Max_Error",result["max_err"])
+                            # 最大误差与误差界之比，用来检查不保证误差界的方法（例如Marin）超界多少
                             write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_Max_Error_Ratio",result["max_err_ratio"])
                             if field in stream_bitrates:
                                 coefficient_br,residual_br,separate_total_br=stream_bitrates[field]

@@ -1,9 +1,12 @@
 import csv,math,os,statistics
+from nekrs_file import NekrsFile
 
 methods=["MRCZ","FDWZ","SZ3-4D","QoZ-4D","ZFP-3D-fused","SPERR-2D","MGARD-1D"]
+data_root="/anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data"
+# data_path是原始数据文件，每个field的原始字节数从它的header里读
 configs={
-    "pb0":{"rel_eb":1e-4,"cpus":64,"value_num":996942848,"fields":["UX","UY","UZ","P","T"],"rd_dir":"pb0","rd_prefix":"pb0.f00001","transfer_csv":"pb0_transfer_rel_eb.csv"},
-    "jicf0":{"rel_eb":1e-6,"cpus":128,"value_num":3240264000,"fields":["UX","UY","UZ","P","S00"],"rd_dir":"jicf0","rd_prefix":"jicf0.f00000","transfer_csv":"jicf0_transfer_rel_eb.csv"}}
+    "pb0":{"rel_eb":1e-4,"cpus":64,"data_path":f"{data_root}/hyuan/pb0.f00001","fields":["UX","UY","UZ","P","T"],"rd_dir":"pb0","rd_prefix":"pb0.f00001","transfer_csv":"pb0_transfer_rel_eb.csv"},
+    "jicf0":{"rel_eb":1e-6,"cpus":128,"data_path":f"{data_root}/viral-flamespeed/jicf0.f00000","fields":["UX","UY","UZ","P","S00"],"rd_dir":"jicf0","rd_prefix":"jicf0.f00000","transfer_csv":"jicf0_transfer_rel_eb.csv"}}
 fieldnames=["Dataset","REL EB","Method","Rank","Allocated CPUs","Active Backend CPUs","Fields","Raw Bytes","Compressed Bytes","Compression Ratio","Compression Time","Transfer Time Trial 1","Transfer Time Trial 2","Transfer Time Trial 3","Transfer Time Mean","Transfer Time Median","Transfer Time Std Dev","Decompression Time","End-to-end Time Min","End-to-end Time Median","End-to-end Time Max"]
 
 def read_rows(path):
@@ -17,7 +20,10 @@ def selected_throughput_row(path,rel_eb,cpus):
     return matches[0]
 
 def summarize_dataset(project_root,result_dir,dataset,config):
-    raw_mib=config["value_num"]*4/(1024*1024)
+    nekrs=NekrsFile(config["data_path"])
+    field_bytes=nekrs.element_num*nekrs.element_size*nekrs.word_size # 一个field的原始字节数
+    raw_bytes=field_bytes*len(config["fields"])
+    raw_mib=field_bytes/(1024*1024)
     backend_times={method:{"compression":0.0,"decompression":0.0} for method in methods}
     for field in config["fields"]:
         throughput_path=os.path.join(project_root,"results","RD",config["rd_dir"],f"{config['rd_prefix']}_{field}_throughput.csv")
@@ -50,11 +56,9 @@ def summarize_dataset(project_root,result_dir,dataset,config):
         compression_time=backend_times[method]["compression"]
         decompression_time=backend_times[method]["decompression"]
         end_to_end_times=[compression_time+transfer_time+decompression_time for transfer_time in transfer_times]
-        raw_bytes=config["value_num"]*4*len(config["fields"])
         summaries.append({"Dataset":dataset,"REL EB":config["rel_eb"],"Method":method,"Allocated CPUs":config["cpus"],"Active Backend CPUs":config["cpus"],"Fields":len(config["fields"]),"Raw Bytes":raw_bytes,"Compressed Bytes":compressed_bytes,"Compression Ratio":raw_bytes/compressed_bytes,"Compression Time":compression_time,"Transfer Time Trial 1":transfer_times[0],"Transfer Time Trial 2":transfer_times[1],"Transfer Time Trial 3":transfer_times[2],"Transfer Time Mean":statistics.mean(transfer_times),"Transfer Time Median":statistics.median(transfer_times),"Transfer Time Std Dev":statistics.stdev(transfer_times),"Decompression Time":decompression_time,"End-to-end Time Min":min(end_to_end_times),"End-to-end Time Median":statistics.median(end_to_end_times),"End-to-end Time Max":max(end_to_end_times)})
     direct_rows=sorted((row for row in transfer_rows if row["Method"]=="Direct"),key=lambda row:int(row["Trial"]))
     if direct_rows:
-        raw_bytes=config["value_num"]*4*len(config["fields"])
         if len(direct_rows)!=3 or [int(row["Trial"]) for row in direct_rows]!=[1,2,3]:raise RuntimeError(f"{transfer_path}中的Direct必须恰好包含Trial 1、2、3")
         if any(int(row["Files"])!=1 or int(row["Bytes Transferred"])!=raw_bytes or not math.isclose(float(row["REL EB"]),config["rel_eb"],rel_tol=1e-12) for row in direct_rows):raise RuntimeError(f"{transfer_path}中的Direct元数据不一致")
         speed_text=[row["Effective Bytes Per Second"].strip() for row in direct_rows]
