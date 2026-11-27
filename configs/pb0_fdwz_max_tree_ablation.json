@@ -1,5 +1,5 @@
 {
-  "slurm":{"partition":"wholenode","cpus":128,"time":"00:05:00","exclusive":true},
+  "slurm":{"partition":"wholenode","cpus":128,"time":"00:05:00"},
   "tasks":[
     {
       "name":"pb0_fdwz_max_tree",

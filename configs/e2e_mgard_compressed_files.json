@@ -1,5 +1,5 @@
 {
-  "slurm":{"partition":"wholenode","cpus":128,"time":"00:30:00","exclusive":true},
+  "slurm":{"partition":"wholenode","cpus":128,"time":"00:30:00"},
   "tasks":[
     {
       "name":"e2e_pb0_mgard_compressed_files",

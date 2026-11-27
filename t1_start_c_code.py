@@ -2,10 +2,11 @@ import argparse,csv,glob,os,shutil
 from third_party.get_max_cpus.py_codes.get_max_cpus import get_max_cpus
 from third_party.run_command.run_command import run_command
 from third_party.csv_tools.py_codes.write_csv_item import write_csv_item
-from third_party.experiment_launcher.py_codes.experiment_launcher import cmake_build_and_install,job_command_from_argv,load_experiment_config,resolve_config_path,resolve_project_path,submit_slurm_job
+from third_party.experiment_launcher.py_codes.experiment_launcher import cmake_build,cmake_build_and_install,cmake_install,job_command_from_argv,load_experiment_config,resolve_config_path,resolve_install_dir,submit_slurm_job
 
 project_root=os.path.dirname(os.path.abspath(__file__))
 config_directory=os.path.join(project_root,"configs")
+build_path=os.path.join(project_root,"build") # MRCZ的编译目录，不随config变化
 slurm_account="cis240669" # config的slurm里没有写account时用这个账户
 slurm_log_path=os.path.join(project_root,"results/slurm/%x-%j.out") # 作业日志，%x是作业名（config名），%j是作业号
 # 作业里OpenMP线程的设置：线程数不随负载变化，每个线程固定在一个核上，线程尽量分散到不同的核
@@ -124,7 +125,7 @@ required_task_keys=("name","data_path","format","field_list","eb_mode","eb_list"
 optional_task_keys=("mesh_path","partition_num","elements","extra_parameters","csv_path","prediction_locality_csv_path","compression_only","trials","cleanup_after_each_test")
 path_task_keys=("data_path","mesh_path","csv_path","prediction_locality_csv_path")
 
-# 读取config，检查参数，把相对路径换成项目内的绝对路径。返回的slurm是作业资源，config顶层是task列表时为None
+# 读取config，检查参数，把相对路径换成项目内的绝对路径。返回的slurm是作业资源，config里没写时为None
 def load_config(config_path):
     config=load_experiment_config(config_path,required_keys=required_task_keys,optional_keys=optional_task_keys,path_keys=path_task_keys,project_root=project_root)
     for task in config.tasks:
@@ -132,43 +133,43 @@ def load_config(config_path):
             raise ValueError(f"{task['name']}使用MFEM格式但没有mesh_path")
     return config
 
-# 用CMake配置、编译并安装一个项目，路径都相对于项目根目录。configure_once为True时，已经配置过就不再重新配置
-def build_cmake_project(source_path,build_path,install_path,options,build_max_cpus,silent_build,configure_once=True):
-    cmake_build_and_install(lambda command:run_command(command,silent=silent_build),*(os.path.join(project_root,path) for path in (source_path,build_path,install_path)),options,build_max_cpus,configure_once)
+# 用CMake配置、编译并安装一个依赖库，路径都相对于项目根目录
+def build_dependency(source_path,dependency_build_path,install_path,options,build_max_cpus,silent_build):
+    cmake_build_and_install(lambda command:run_command(command,silent=silent_build),*(os.path.join(project_root,path) for path in (source_path,dependency_build_path,install_path)),options,build_max_cpus)
 
 # 编译并安装MFEM。generate_mfem_and_nektar_data.py也调用这个函数，两处使用同样的编译选项
 def build_mfem(build_max_cpus,silent_build):
-    build_cmake_project("third_party/mfem","build/mfem_build","install/mfem_install",["-DCMAKE_BUILD_TYPE=Release","-DMFEM_ENABLE_TESTING=OFF","-DMFEM_ENABLE_EXAMPLES=OFF","-DMFEM_ENABLE_MINIAPPS=OFF"],build_max_cpus,silent_build)
+    build_dependency("third_party/mfem","build/mfem_build","install/mfem_install",["-DCMAKE_BUILD_TYPE=Release","-DMFEM_ENABLE_TESTING=OFF","-DMFEM_ENABLE_EXAMPLES=OFF","-DMFEM_ENABLE_MINIAPPS=OFF"],build_max_cpus,silent_build)
 
-# 编译依赖和MRCZ。依赖库始终装在install下，MRCZ装到install，install_directory是别的目录时再装一份到那里。
-# build目录里配置的安装目录始终是install，所以直接运行cmake --install build时仍然装到install。
+# 编译这一步：编译并安装依赖库（装在install下的*_install里，MRCZ链接时要用），再把MRCZ编译到build，MRCZ本身不安装。
+# build里配置的默认安装目录是install，所以直接运行cmake --install build时装到install。
 # formats是这次实验用到的数据格式。默认只编译NekRS格式，用到MFEM或Nektar++时才打开对应的编译开关。开关只打开不关闭，避免不同实验交替运行时反复重编
-def build_project(build_max_cpus,silent_build,formats,install_directory="install"):
+def build_project(build_max_cpus,silent_build,formats):
     # SPERR的CMakeLists无法由主项目直接安装，需要单独构建和安装。
-    build_cmake_project("third_party/sperr","build/sperr_build","install/sperr_install",["-DBUILD_SHARED_LIBS=OFF"],build_max_cpus,silent_build)
+    build_dependency("third_party/sperr","build/sperr_build","install/sperr_install",["-DBUILD_SHARED_LIBS=OFF"],build_max_cpus,silent_build)
     if "mfem" in formats:
         build_mfem(build_max_cpus,silent_build)
     if shutil.which("protoc") is None:
         raise RuntimeError("构建MGARD前需要可用的protobuf和protoc；在Anvil上请先运行module load protobuf/3.11.4")
     mgard_options=["-DCMAKE_BUILD_TYPE=Release","-DMGARD_ENABLE_SERIAL=ON","-DMGARD_ENABLE_OPENMP=OFF","-DMGARD_ENABLE_CUDA=OFF","-DMGARD_ENABLE_HIP=OFF","-DMGARD_ENABLE_SYCL=OFF","-DMGARD_ENABLE_MDR=OFF","-DMGARD_ENABLE_UNSTRUCTURED=OFF","-DMGARD_ENABLE_BENCHMARKS=OFF","-DMGARD_ENABLE_DOCS=OFF","-DBUILD_TESTING=OFF"]
-    build_cmake_project("third_party/MGARD","build/mgard_serial","install/mgard_install",mgard_options,build_max_cpus,silent_build)
+    build_dependency("third_party/MGARD","build/mgard_serial","install/mgard_install",mgard_options,build_max_cpus,silent_build)
     format_options=(["-DMRCZ_WITH_MFEM=ON"] if "mfem" in formats else [])+(["-DMRCZ_WITH_NEKTARPP=ON"] if "nektar++" in formats else [])
-    build_cmake_project("c_codes","build","install",format_options,build_max_cpus,silent_build,configure_once=False)
-    install_directory=resolve_project_path(install_directory,project_root)
-    if os.path.realpath(install_directory)!=os.path.realpath(os.path.join(project_root,"install")):
-        run_command(["cmake","--install",os.path.join(project_root,"build"),"--prefix",install_directory],silent=silent_build)
+    cmake_build(lambda command:run_command(command,silent=silent_build),os.path.join(project_root,"c_codes"),build_path,os.path.join(project_root,"install"),format_options,build_max_cpus)
 
-# 依次运行config中的task，使用install_directory/bin中的程序。cleanup_override为True时所有task都在每次测试后删除临时文件，否则以config中的cleanup_after_each_test为准
-def run_experiment(tasks,install_directory="install",cleanup_override=False):
-    install_directory=resolve_project_path(install_directory,project_root)
-    compress_path=os.path.join(install_directory,"bin/mrcz_compress")
-    decompress_path=os.path.join(install_directory,"bin/mrcz_decompress")
+# 安装这一步：把build里的MRCZ装到install_dir，不管build里的程序是不是最新的
+def install_project(install_dir,silent_build):
+    cmake_install(lambda command:run_command(command,silent=silent_build),build_path,install_dir)
+
+# 运行这一步：依次运行config中的task，使用install_dir/bin中的程序
+def run_experiment(tasks,install_dir):
+    compress_path=os.path.join(install_dir,"bin/mrcz_compress")
+    decompress_path=os.path.join(install_dir,"bin/mrcz_decompress")
     for path in (compress_path,decompress_path):
         if not os.path.isfile(path):
-            raise FileNotFoundError(f"找不到{path}，请先不加--skip-build运行一次，编译并安装到这个目录")
+            raise FileNotFoundError(f"找不到{path}，请先编译并安装到这个目录")
     for config in tasks:
         task_name=config["name"]
-        cleanup_after_each_test=cleanup_override or config.get("cleanup_after_each_test",False)
+        cleanup_after_each_test=config.get("cleanup_after_each_test",False)
         format=config["format"]
         data_path=config["data_path"]
         mesh_path=config.get("mesh_path")
@@ -263,25 +264,31 @@ def run_experiment(tasks,install_directory="install",cleanup_override=False):
                             cleanup_test_outputs(data_path,method,fields)
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser(description="运行configs目录中的MRCZ实验配置")
-    parser.add_argument("json",help="configs中的JSON配置名称，或JSON文件路径")
-    parser.add_argument("--skip-build",action="store_true",help="使用现有安装而不重新构建")
-    parser.add_argument("--install-dir",default="install",help="编译时把MRCZ装到这个目录，运行时使用这个目录里的程序，相对路径从项目根目录算起，默认为install。提交作业后还要重新编译时，给这次提交指定单独的目录，作业就不会用到之后编译的程序")
-    parser.add_argument("--submit",action="store_true",help="先在当前机器上编译，再按config中slurm的资源把实验提交成Slurm作业，作业里不再编译。日志写到results/slurm")
-    parser.add_argument("--cleanup-after-each-test",action="store_true",help="所有task都在每次测试后删除压缩和解压临时文件；不加时以config中的cleanup_after_each_test为准")
+    parser=argparse.ArgumentParser(description="默认依次编译、安装、运行configs目录中的MRCZ实验配置，每一步都可以单独关掉")
+    parser.add_argument("config",nargs="?",help="configs中的配置名称，或配置文件路径。加了--no-run时可以不给，这时装到install")
+    parser.add_argument("--no-build",action="store_true",help="不编译。默认编译并安装依赖库，再把MRCZ编译到build")
+    parser.add_argument("--no-install",action="store_true",help="不安装。默认把build里的MRCZ装到config的install_dir，没写时装到install")
+    parser.add_argument("--no-run",action="store_true",help="不运行实验。默认用安装目录里的程序运行config中的task")
+    parser.add_argument("--submit",action="store_true",help="当前机器上什么都不做，把去掉--submit的同一条命令按config中slurm的资源提交成Slurm作业。日志写到results/slurm")
     arguments=parser.parse_args()
-    try:
-        config_path=resolve_config_path(arguments.json,config_directory)
+    config=None
+    if arguments.config is not None:
+        config_path=resolve_config_path(arguments.config,config_directory)
         config=load_config(config_path)
-    except (FileNotFoundError,TypeError,ValueError) as error:
-        parser.error(str(error))
-    if arguments.submit and config.slurm is None:
-        parser.error(f"{config_path}里没有slurm，不能提交作业。需要提交时，把config顶层写成{{\"slurm\":{{...}},\"tasks\":[...]}}")
-    if not arguments.skip_build:
-        build_project(get_max_cpus(8),False,{task["format"] for task in config.tasks},resolve_project_path(arguments.install_dir,project_root))
+    elif not arguments.no_run or arguments.submit:
+        parser.error("运行实验或提交作业时必须给config")
     if arguments.submit:
+        if config.slurm is None:
+            parser.error(f"{config_path}里没有slurm，不能提交作业。需要提交时，在config顶层加上\"slurm\":{{...}}")
         job_name=os.path.splitext(os.path.basename(config_path))[0]
-        job_id=submit_slurm_job(job_command_from_argv(),config.slurm,job_name=job_name,output_path=slurm_log_path,account=slurm_account,environment=job_environment,sbatch_options=["--hint=nomultithread"])
-        print(f"已提交作业{job_id}，日志为{slurm_log_path.replace('%x',job_name).replace('%j',job_id)}")
+        job_command=job_command_from_argv()
+        job_id=submit_slurm_job(job_command,config.slurm,job_name=job_name,output_path=slurm_log_path,account=slurm_account,environment=job_environment,sbatch_options=["--hint=nomultithread"])
+        print(f"已提交作业{job_id}，作业运行{' '.join(job_command[3:])}，日志为{slurm_log_path.replace('%x',job_name).replace('%j',job_id)}")
     else:
-        run_experiment(config.tasks,arguments.install_dir,arguments.cleanup_after_each_test)
+        install_dir=resolve_install_dir(None,project_root) if config is None else config.install_dir
+        if not arguments.no_build:
+            build_project(get_max_cpus(8),False,set() if config is None else {task["format"] for task in config.tasks})
+        if not arguments.no_install:
+            install_project(install_dir,False)
+        if not arguments.no_run:
+            run_experiment(config.tasks,install_dir)

@@ -126,45 +126,66 @@ Each compressed field is written to `<input>_<field>.<method>`, together with th
 
 ### Experiment Driver
 
-`t1_start_c_code.py` reads a JSON configuration, builds the required dependencies, and runs every combination of field, error bound, method, and thread count:
+`t1_start_c_code.py` reads a JSON configuration and by default takes three steps:
+
+1. Build: builds and installs the dependencies (into `install/*_install`), then builds MRCZ in `build/`.
+2. Install: installs the MRCZ programs in `build/` into the install directory, whether or not they are up to date. The default install directory is `install/`.
+3. Run: runs every combination of field, error bound, method, and thread count with the installed programs.
 
 ```bash
 python3 t1_start_c_code.py configs/all_small_datasets.json
 ```
 
-A configuration entry looks like this:
+`--no-build`, `--no-install` and `--no-run` each turn off one step. A configuration is not needed when only building:
+
+```bash
+python3 t1_start_c_code.py --no-install --no-run
+```
+
+A configuration is an object whose `tasks` list holds the tasks, and it stays a list even with a single task:
 
 ```json
 {
-  "name": "mixlay0",
-  "data_path": "third_party/pySEMTools/examples/data/mixlay0.f00001",
-  "format": "nekrs",
-  "field_list": ["UX", "UY", "P", "T", "S00", "S01"],
-  "eb_mode": "REL",
-  "eb_list": [0.01, 0.001, 0.0001, 0.00001, 0.000001],
-  "method_list": ["MRCZ", "FDWZ", "SZ3-4D"],
-  "max_cpus_list": [1]
+  "tasks":[
+    {
+      "name": "mixlay0",
+      "data_path": "third_party/pySEMTools/examples/data/mixlay0.f00001",
+      "format": "nekrs",
+      "field_list": ["UX", "UY", "P", "T", "S00", "S01"],
+      "eb_mode": "REL",
+      "eb_list": [0.01, 0.001, 0.0001, 0.00001, 0.000001],
+      "method_list": ["MRCZ", "FDWZ", "SZ3-4D"],
+      "max_cpus_list": [1]
+    }
+  ]
 }
 ```
 
-When the top level of a configuration is a task list, the experiment runs directly on the current machine. Large experiments run as Slurm jobs, and their configurations use an object at the top level that keeps the resources next to the tasks:
+Large experiments run as Slurm jobs, and their configurations also give the resources under `slurm`. Any configuration may choose another install directory with `install_dir`:
 
 ```json
 {
+  "install_dir":"install_fig8",
   "slurm":{"partition":"shared","cpus":64,"time":"00:15:00"},
   "tasks":[ ... ]
 }
 ```
 
-`slurm` gives the partition, the number of CPUs (a power of 2) and the time limit, plus `"exclusive":true` when a timing experiment needs the whole node. Memory comes with the CPUs and is not requested separately. The time limits are estimated from earlier runs and should be updated after reruns. Submit with `--submit`:
+A relative `install_dir` starts from the project root and must lie outside `install/`, which holds the dependencies. Configurations that give the same directory share one copy of the programs. `slurm` gives the partition, the number of CPUs (a power of 2) and the time limit. A timing experiment that needs the whole node uses the `wholenode` partition. Memory comes with the CPUs and is not requested separately. The time limits are estimated from earlier runs and should be updated after reruns.
+
+With `--submit`, nothing happens on the current machine: the same command without `--submit` is submitted with sbatch, and the log goes to `results/slurm/`. The job skips exactly the steps that the command turns off:
 
 ```bash
+# The job builds, installs and runs
 python3 t1_start_c_code.py pb0_fig8_alpha_sweep --submit
+# Build and install on the login node, and let the job only run. As long as nothing else is installed into that directory, later rebuilds do not affect the job
+python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-run
+python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-build --no-install --submit
+# When the job starts, install the programs currently in build/, then run
+python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-build --submit
 ```
 
-t1 builds on the login node first and then submits with sbatch. The job runs the same t1 with `--skip-build` and writes its log to `results/slurm/`. Reading and checking configurations and submitting jobs are handled by the submodule `third_party/experiment_launcher`.
-
-`--install-dir` sets the MRCZ install directory, used both for installing and for running, and defaults to `install`. To keep changing and rebuilding the code after a submission, give that submission its own directory, for example `--install-dir install_fig8`, so the queued job does not pick up later builds.
+Reading and checking configurations and submitting jobs are handled by the submodule `third_party/experiment_launcher`.
 
 ### Using the C++ Library
 

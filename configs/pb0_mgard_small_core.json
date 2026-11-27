@@ -1,5 +1,5 @@
 {
-  "slurm":{"partition":"wholenode","cpus":128,"time":"01:00:00","exclusive":true},
+  "slurm":{"partition":"wholenode","cpus":128,"time":"01:00:00"},
   "tasks":[
     {
       "name":"pb0_mgard_small_core_8",

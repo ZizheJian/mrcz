@@ -126,45 +126,66 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 
 ### 实验驱动程序
 
-`t1_start_c_code.py`读取JSON配置，构建所需依赖，并遍历field、误差界、方法和线程数的所有组合：
+`t1_start_c_code.py`读取JSON配置，默认依次做三步：
+
+1. 编译：编译并安装依赖库（装在`install/*_install`），再把MRCZ编译到`build/`。
+2. 安装：把`build/`里的MRCZ装到安装目录，不管`build/`里的程序是不是最新的。安装目录默认是`install/`。
+3. 运行：用安装目录里的程序，遍历field、误差界、方法和线程数的所有组合。
 
 ```bash
 python3 t1_start_c_code.py configs/all_small_datasets.json
 ```
 
-一个配置条目的格式如下：
+`--no-build`、`--no-install`、`--no-run`分别关掉其中一步。只编译时可以不给config：
+
+```bash
+python3 t1_start_c_code.py --no-install --no-run
+```
+
+config顶层是object，`tasks`是task列表，只有一个task时也写成列表：
 
 ```json
 {
-  "name": "mixlay0",
-  "data_path": "third_party/pySEMTools/examples/data/mixlay0.f00001",
-  "format": "nekrs",
-  "field_list": ["UX", "UY", "P", "T", "S00", "S01"],
-  "eb_mode": "REL",
-  "eb_list": [0.01, 0.001, 0.0001, 0.00001, 0.000001],
-  "method_list": ["MRCZ", "FDWZ", "SZ3-4D"],
-  "max_cpus_list": [1]
+  "tasks":[
+    {
+      "name": "mixlay0",
+      "data_path": "third_party/pySEMTools/examples/data/mixlay0.f00001",
+      "format": "nekrs",
+      "field_list": ["UX", "UY", "P", "T", "S00", "S01"],
+      "eb_mode": "REL",
+      "eb_list": [0.01, 0.001, 0.0001, 0.00001, 0.000001],
+      "method_list": ["MRCZ", "FDWZ", "SZ3-4D"],
+      "max_cpus_list": [1]
+    }
+  ]
 }
 ```
 
-config顶层是task列表时，实验在当前机器上直接运行。大数据实验需要提交成Slurm作业，这时把顶层写成object，资源和task写在一起：
+大数据实验需要提交成Slurm作业，这时在`slurm`里写上资源。任何config都可以用`install_dir`换一个安装目录：
 
 ```json
 {
+  "install_dir":"install_fig8",
   "slurm":{"partition":"shared","cpus":64,"time":"00:15:00"},
   "tasks":[ ... ]
 }
 ```
 
-`slurm`中写分区、CPU数（必须是2的幂）和时长，计时实验需要独占节点时再加`"exclusive":true`。内存按CPU数分配，不单独申请。时长按以往实验的耗时估计，重新跑过以后应更新。加`--submit`提交：
+`install_dir`的相对路径从项目根目录算起，必须在`install/`外面，因为`install/`里放着依赖库。几个config写同一个目录，就共用同一份程序。`slurm`中写分区、CPU数（必须是2的幂）和时长，计时实验需要独占节点时用`wholenode`分区。内存按CPU数分配，不单独申请。时长按以往实验的耗时估计，重新跑过以后应更新。
+
+加`--submit`时，当前机器上什么都不做，只把去掉`--submit`的同一条命令用sbatch提交，日志写到`results/slurm/`。命令里关掉了哪几步，作业里就不做哪几步：
 
 ```bash
+# 作业里编译、安装、运行
 python3 t1_start_c_code.py pb0_fig8_alpha_sweep --submit
+# 先在登录节点上编译、安装，作业只运行。之后只要不再往这个安装目录里装，重新编译也不影响这个作业
+python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-run
+python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-build --no-install --submit
+# 作业开始时把build/里当时的程序装到安装目录，再运行
+python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-build --submit
 ```
 
-t1先在登录节点上编译，再用sbatch提交，作业里运行同一个t1并加上`--skip-build`，日志写到`results/slurm/`。config的读取、检查和作业提交由子模块`third_party/experiment_launcher`完成。
-
-`--install-dir`指定MRCZ的安装目录，编译时装到这里，运行时也用这里的程序，默认是`install`。提交作业以后还要修改代码重新编译时，给这次提交指定一个单独的目录，例如`--install-dir install_fig8`，排队中的作业就不会用到之后编译的程序。
+config的读取、检查和作业提交由子模块`third_party/experiment_launcher`完成。
 
 ### 作为C++库使用
 

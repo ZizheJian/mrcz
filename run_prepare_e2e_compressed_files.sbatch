@@ -45,5 +45,5 @@ if ((allocated_cpus<run_cpus));then
     exit 2
 fi
 
-srun --ntasks=1 --cpus-per-task="${run_cpus}" --cpu-bind=cores python3 -u t1_start_c_code.py "${config_name}" --skip-build
+srun --ntasks=1 --cpus-per-task="${run_cpus}" --cpu-bind=cores python3 -u t1_start_c_code.py "${config_name}" --no-build --no-install
 python3 py_funcs/create_transfer_benchmark_csv.py "${data_path}" --rel-eb "${rel_eb}" --fields "${fields}"
