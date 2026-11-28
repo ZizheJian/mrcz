@@ -24,7 +24,7 @@ CONFIG_HANDLE_LENGTH_PT=2.8
 STYLE_HANDLE_LENGTH_PT=9.6
 
 def parse_args():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--alpha-root",default="results/fig8/alpha")
     parser.add_argument("--alpha-csv",default="results/fig8/pb0_fig8_alpha_sweep.csv")
     parser.add_argument("--rd-root",default="results/fig8/rd")

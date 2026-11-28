@@ -46,7 +46,7 @@ def merge_file(source,destination,method,base_ref,allow_partial):
         writer.writerows(base_rows)
 
 def main():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("source_directory",type=Path)
     parser.add_argument("destination_directory",type=Path)
     parser.add_argument("--method",required=True)

@@ -26,7 +26,7 @@ STREAM_AXES_GAP_PT=2.0
 BOTTOM_PT=30.0
 
 def parse_args():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--data-path",default=DEFAULT_DATA_PATH)
     parser.add_argument("--output",default=DEFAULT_OUTPUT)
     parser.add_argument("--csv-output",default=DEFAULT_CSV_OUTPUT)

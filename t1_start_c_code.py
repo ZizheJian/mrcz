@@ -264,7 +264,7 @@ def run_experiment(tasks,install_dir):
                             cleanup_test_outputs(data_path,method,fields)
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser(description="默认依次编译、安装、运行configs目录中的MRCZ实验配置，每一步都可以单独关掉")
+    parser=argparse.ArgumentParser(description="默认依次编译、安装、运行configs目录中的MRCZ实验配置，每一步都可以单独关掉",allow_abbrev=False)
     parser.add_argument("config",nargs="?",help="configs中的配置名称，或配置文件路径。加了--no-run时可以不给，这时装到install")
     parser.add_argument("--no-build",action="store_true",help="不编译。默认编译并安装依赖库，再把MRCZ编译到build")
     parser.add_argument("--no-install",action="store_true",help="不安装。默认把build里的MRCZ装到config的install_dir，没写时装到install")
@@ -280,10 +280,7 @@ if __name__=="__main__":
     if arguments.submit:
         if config.slurm is None:
             parser.error(f"{config_path}里没有slurm，不能提交作业。需要提交时，在config顶层加上\"slurm\":{{...}}")
-        job_name=os.path.splitext(os.path.basename(config_path))[0]
-        job_command=job_command_from_argv()
-        job_id=submit_slurm_job(job_command,config.slurm,job_name=job_name,output_path=slurm_log_path,account=slurm_account,environment=job_environment,sbatch_options=["--hint=nomultithread"])
-        print(f"已提交作业{job_id}，作业运行{' '.join(job_command[3:])}，日志为{slurm_log_path.replace('%x',job_name).replace('%j',job_id)}")
+        submit_slurm_job(job_command_from_argv(),config.slurm,job_name=os.path.splitext(os.path.basename(config_path))[0],output_path=slurm_log_path,account=slurm_account,environment=job_environment)
     else:
         install_dir=resolve_install_dir(None,project_root) if config is None else config.install_dir
         if not arguments.no_build:

@@ -9,7 +9,7 @@ DATASETS={
 }
 
 def parse_args():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--dataset",choices=["all",*DATASETS],default="all")
     parser.add_argument("--output-root",default=DEFAULT_OUTPUT_ROOT)
     parser.add_argument("--overwrite",action="store_true")

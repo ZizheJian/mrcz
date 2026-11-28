@@ -16,7 +16,7 @@ PLOT_ASPECT_RATIOS=(1.2,2.4)
 BOTTOM_PT=40.0
 
 def parse_args():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--root",default=DEFAULT_ROOT)
     parser.add_argument("--output",default=DEFAULT_OUTPUT)
     parser.add_argument("--summary",default=DEFAULT_SUMMARY)

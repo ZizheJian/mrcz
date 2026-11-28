@@ -32,7 +32,7 @@ COLORBAR_WIDTH_PT=4.0
 COLOR_THRESHOLD=0.01
 
 def parse_args(project_root):
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--input-dir",default=os.path.join(project_root,"results","visualization","cr33_slices"))
     parser.add_argument("--master-dir",default=os.path.join(project_root,"results","visualization","cr33_panel_masters"))
     parser.add_argument("--result-output",default=os.path.join(project_root,"results","visualization","pb0_T_cr33_visualization.png"))

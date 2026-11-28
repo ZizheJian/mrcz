@@ -2,7 +2,7 @@ import argparse,csv,os
 
 methods=["MRCZ","FDWZ","SZ3-4D","SZ2-3D-fused","QoZ-4D","ZFP-3D-fused","SPERR-2D","MGARD-1D"]
 
-parser=argparse.ArgumentParser(description="为端到端实验生成传输测速CSV模板")
+parser=argparse.ArgumentParser(description="为端到端实验生成传输测速CSV模板",allow_abbrev=False)
 parser.add_argument("data_path")
 parser.add_argument("--rel-eb",required=True,type=float)
 parser.add_argument("--fields",required=True)
