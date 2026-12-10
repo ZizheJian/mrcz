@@ -89,7 +89,7 @@ cmake --install build
 
 The command-line tools are installed as `install/bin/mrcz_compress` and `install/bin/mrcz_decompress`.
 
-By default only the NekRS format is compiled. To read MFEM or Nektar++ data, add `-DMRCZ_WITH_MFEM=ON` (after building MFEM as above) or `-DMRCZ_WITH_NEKTARPP=ON` to the `cmake -S c_codes` command. The experiment driver turns these options on when a configuration uses the corresponding format.
+By default only the NekRS format is compiled. To read MFEM or Nektar++ data, add `-DMRCZ_WITH_MFEM=ON` (after building MFEM as above) or `-DMRCZ_WITH_NEKTARPP=ON` to the `cmake -S c_codes` command. The experiment driver always builds MFEM and turns on both options, so its programs read all three formats.
 
 ## Quick Start
 
@@ -105,7 +105,7 @@ install/bin/mrcz_compress -format nekrs -i third_party/pySEMTools/examples/data/
 install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/data/mixlay0.f00001 -fields '[UX,P]' -M REL 1e-4 -method FDWZ -max-cpus 8
 ```
 
-Each compressed field is written to `<input>_<field>.<method>`, together with the metadata files `<input>_header.mrcz` and `<input>_element_map.mrcz`. The decompressor reports the compression ratio, bit rate, maximum error, and PSNR. It also writes `<input>.<method>.bin`, a file in the same format as the input that contains the decompressed fields and elements. For NekRS, the components of a vector field or the passive scalars before a selected scalar that were not decompressed are filled with zeros, so any selection gives a valid file. An MFEM GridFunction must cover all elements, so no file is written when only part of the elements is decompressed. Both tools accept the same options:
+Each compressed field is written to `<input>_<field>.<method>`, together with the metadata files `<input>_header.mrcz` and `<input>_element_map.mrcz`. When `-elements` is given, the compressor also records the compressed range in `<input>_element_range.mrcz`. The decompressor reports the compression ratio, bit rate, maximum error, and PSNR. It also writes `<input>.<method>.bin`, a file in the same format as the input that contains the decompressed fields and elements. For NekRS, the components of a vector field or the passive scalars before a selected scalar that were not decompressed are filled with zeros, so any selection gives a valid file. An MFEM GridFunction must cover all elements, so no file is written when only part of the elements is decompressed. Both tools accept the same options:
 
 | Option | Meaning |
 |---|---|
@@ -113,7 +113,7 @@ Each compressed field is written to `<input>_<field>.<method>`, together with th
 | `-i PATH` | Input data file |
 | `-mesh PATH` | Mesh file, required for MFEM |
 | `-fields [F1,F2,...]` | Fields to process. All fields are processed by default |
-| `-elements [begin,end)` | Contiguous element range to process |
+| `-elements [begin,end)` | Contiguous element range to process. The compressor compresses the whole file by default. The decompressor decompresses the whole compressed range by default, a given range must lie inside it, and only the partitions that overlap the range are decompressed |
 | `-M ABS\|REL EB` | Error-bound mode and value |
 | `-method NAME` | `FDWZ`, `MRCZ`, `Marin`, or a baseline with its layout, such as `SZ3-4D` or `ZFP-3D-fused` |
 | `-max-cpus N` | Number of OpenMP threads |

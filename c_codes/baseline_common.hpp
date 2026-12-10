@@ -23,14 +23,14 @@ namespace mrcz
         return value;
     }
 
-    // task是Compression或Decompression，cpu_num用来换算每个CPU的吞吐率
+    // task是Compression或Decompression，cpu_num用来换算每个CPU的吞吐率。数据量按处理的partition算，解压时可能只解压了一部分partition
     template<typename T>
     void print_baseline_throughput(const param_class<T> &params,const string &field,const char *task,double seconds,int cpu_num)
     {
         string lower_task=task;
         lower_task[0]=tolower(lower_task[0]);
         printf("%s time= %f seconds\n",task,seconds);
-        printf("\033[91mField= %s, %s bandwidth per cpu= %f MB/s\n\033[0m",field.c_str(),lower_task.c_str(),params.element_num_to_process*params.header.element_size*params.header.word_size/(seconds*1024*1024*cpu_num));
+        printf("\033[91mField= %s, %s bandwidth per cpu= %f MB/s\n\033[0m",field.c_str(),lower_task.c_str(),params.partitions.back().end_index*params.header.element_size*params.header.word_size/(seconds*1024*1024*cpu_num));
     }
 
     // compress_block(partition,data,output)把从data开始的一段数据压成bitstream写进output：per_element为true时这段是一个element，否则是整个partition。
@@ -75,7 +75,7 @@ namespace mrcz
     void decompress_partitions(param_class<T> &params,const string &field,bool per_element,bool parallel,DecompressBlock decompress_block)
     {
         uint64_t element_size=params.header.element_size;
-        params.decompressed_data.resize(params.element_num_to_process*element_size);
+        params.decompressed_data.resize(params.partitions.back().end_index*element_size); // 只解压一部分partition时，输出只包含这些partition
         auto decompress_partition=[&](partition_class &partition)
         {
             T *output=params.decompressed_data.data()+partition.begin_index*element_size;

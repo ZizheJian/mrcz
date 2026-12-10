@@ -1,4 +1,4 @@
-import argparse,csv,glob,os,shutil
+import argparse,csv,os,shutil
 from third_party.get_max_cpus.py_codes.get_max_cpus import get_max_cpus
 from third_party.run_command.run_command import run_command
 from third_party.csv_tools.py_codes.write_csv_item import write_csv_item
@@ -16,15 +16,12 @@ def remove_file_if_exists(path):
     if os.path.isfile(path):
         os.remove(path)
 
-def cleanup_test_outputs(data_path,method,selected_fields=None):
-    if selected_fields is None:
-        compressed_paths=glob.glob(f"{glob.escape(data_path)}_*.{glob.escape(method)}")
-    else:
-        compressed_paths=[f"{data_path}_{field}.{method}" for field in selected_fields]
-    for path in compressed_paths:
-        remove_file_if_exists(path)
+def cleanup_test_outputs(data_path,method,fields):
+    for field in fields:
+        remove_file_if_exists(f"{data_path}_{field}.{method}")
     remove_file_if_exists(f"{data_path}_header.mrcz")
     remove_file_if_exists(f"{data_path}_element_map.mrcz")
+    remove_file_if_exists(f"{data_path}_element_range.mrcz")
     remove_file_if_exists(f"{data_path}.{method}.bin")
 
 def remove_ansi_color(text):
@@ -55,6 +52,7 @@ def parse_rate_distortion(output):
     results={}
     for line in lines_starting_with(output,"Field= "):
         values=parse_named_values("Field= "+line)
+        # 吞吐量那一行也以"Field= "开头，没有BR和PSNR，跳过
         if "BR" not in values or "PSNR" not in values:
             continue
         ratio_text=line.split("max_err=",1)[1].split("(",1)[1].split("%",1)[0]
@@ -74,12 +72,13 @@ def parse_field_throughput(output,task):
 def parse_max_cpus(output):
     return {int(parse_named_values("Max CPUs= "+line)["Max CPUs"]) for line in lines_starting_with(output,"Max CPUs= ")}
 
-# MRCZ-ablation开启-analyze-mrcz-stream-sizes时打印"MRCZ stream bit rates: Field= P, coefficient= ..., residual= ..., separately compressed total= ..."
+# MRCZ-ablation开启-analyze-mrcz-stream-sizes时打印"MRCZ stream bit rates: Field= P, coefficient= ..., residual= ..., separately compressed total= ..."。
+# 返回{field:{"Coefficient_BR":...,"Residual_BR":...,"Separately_Compressed_BR":...}}，键是CSV列名里方法名后面的部分
 def parse_mrcz_stream_bitrates(output):
     stream_bitrates={}
     for line in lines_starting_with(output,"MRCZ stream bit rates: "):
         values=parse_named_values(line)
-        stream_bitrates[values["Field"]]=(float(values["coefficient"]),float(values["residual"]),float(values["separately compressed total"]))
+        stream_bitrates[values["Field"]]={"Coefficient_BR":float(values["coefficient"]),"Residual_BR":float(values["residual"]),"Separately_Compressed_BR":float(values["separately compressed total"])}
     return stream_bitrates
 
 # FDWZ-ablation开启-analyze-fdwz-prediction-locality时打印pivot stride和每种预测方式的误差统计
@@ -100,7 +99,7 @@ def write_fdwz_prediction_locality(path,output,field,partition_num,selection_rel
     missing=[method for method in expected_methods if method not in results]
     if pivot_stride is None or missing:
         raise RuntimeError(f"未能解析FDWZ prediction locality结果: pivot_stride={pivot_stride},missing={missing}")
-    os.makedirs(os.path.dirname(path) or ".",exist_ok=True)
+    os.makedirs(os.path.dirname(path),exist_ok=True)
     field_names=("method","field","partition_num","pivot_stride","selection_rel_eb","value_num","nrmse","nmae","entropy")
     with open(path,"w",newline="") as file_obj:
         writer=csv.DictWriter(file_obj,fieldnames=field_names,lineterminator="\n")
@@ -108,17 +107,16 @@ def write_fdwz_prediction_locality(path,output,field,partition_num,selection_rel
         for method in expected_methods:
             writer.writerow({"method":method,"field":field,"partition_num":partition_num,"pivot_stride":pivot_stride,"selection_rel_eb":selection_rel_eb,**results[method]})
 
-def validate_parsed_fields(results,expected_fields,result_name,optional_fields=None):
-    optional_fields=set() if optional_fields is None else set(optional_fields)
+def validate_parsed_fields(results,expected_fields,result_name,optional_fields=()):
     missing_fields=[field for field in expected_fields if field not in results and field not in optional_fields]
     if missing_fields:
         raise RuntimeError(f"未能解析{result_name}: {','.join(missing_fields)}")
 
-# config中extra_parameters的每一项变成一个命令行选项：名字前补"-"，布尔值写成true或false
+# config中extra_parameters的每一项变成一个命令行选项：名字不带"-"，例如"transform"，传给程序时补上"-"。布尔值写成true或false
 def extra_parameter_arguments(extra_parameters):
     arguments=[]
     for name,value in extra_parameters.items():
-        arguments+=[name if name.startswith("-") else "-"+name,str(value).lower() if isinstance(value,bool) else value]
+        arguments+=["-"+name,str(value).lower() if isinstance(value,bool) else value]
     return arguments
 
 required_task_keys=("name","data_path","format","field_list","eb_mode","eb_list","method_list","max_cpus_list")
@@ -131,6 +129,12 @@ def load_config(config_path):
     for task in config.tasks:
         if task["format"]=="mfem" and not task.get("mesh_path"):
             raise ValueError(f"{task['name']}使用MFEM格式但没有mesh_path")
+        trials=task.get("trials",1)
+        if not isinstance(trials,int) or trials<=0:
+            raise ValueError(f"{task['name']}的trials必须是正整数")
+        # prediction locality的CSV每次运行都整个重写，所以这样的task只能运行一次：field、方法、EB、CPU数各一个，trials为1，并且用REL EB
+        if task.get("prediction_locality_csv_path") is not None and (any(len(task[key])!=1 for key in ("field_list","method_list","eb_list","max_cpus_list")) or trials!=1 or task["eb_mode"]!="REL"):
+            raise ValueError(f"{task['name']}写了prediction_locality_csv_path，field、方法、EB、CPU数只能各有一个，trials只能为1，eb_mode必须是REL")
     return config
 
 # 用CMake配置、编译并安装一个依赖库，路径都相对于项目根目录
@@ -143,18 +147,16 @@ def build_mfem(build_max_cpus,silent_build):
 
 # 编译这一步：编译并安装依赖库（装在install下的*_install里，MRCZ链接时要用），再把MRCZ编译到build，MRCZ本身不安装。
 # build里配置的默认安装目录是install，所以直接运行cmake --install build时装到install。
-# formats是这次实验用到的数据格式。默认只编译NekRS格式，用到MFEM或Nektar++时才打开对应的编译开关。开关只打开不关闭，避免不同实验交替运行时反复重编
-def build_project(build_max_cpus,silent_build,formats):
-    # SPERR的CMakeLists无法由主项目直接安装，需要单独构建和安装。
-    build_dependency("third_party/sperr","build/sperr_build","install/sperr_install",["-DBUILD_SHARED_LIBS=OFF"],build_max_cpus,silent_build)
-    if "mfem" in formats:
-        build_mfem(build_max_cpus,silent_build)
+# 实验要测试三种格式，所以总是编译MFEM，并打开MFEM和Nektar++的编译开关，编出来的程序能读NekRS、MFEM和Nektar++
+def build_project(build_max_cpus,silent_build):
     if shutil.which("protoc") is None:
         raise RuntimeError("构建MGARD前需要可用的protobuf和protoc；在Anvil上请先运行module load protobuf/3.11.4")
+    # SPERR的CMakeLists无法由主项目直接安装，需要单独构建和安装。
+    build_dependency("third_party/sperr","build/sperr_build","install/sperr_install",["-DBUILD_SHARED_LIBS=OFF"],build_max_cpus,silent_build)
+    build_mfem(build_max_cpus,silent_build)
     mgard_options=["-DCMAKE_BUILD_TYPE=Release","-DMGARD_ENABLE_SERIAL=ON","-DMGARD_ENABLE_OPENMP=OFF","-DMGARD_ENABLE_CUDA=OFF","-DMGARD_ENABLE_HIP=OFF","-DMGARD_ENABLE_SYCL=OFF","-DMGARD_ENABLE_MDR=OFF","-DMGARD_ENABLE_UNSTRUCTURED=OFF","-DMGARD_ENABLE_BENCHMARKS=OFF","-DMGARD_ENABLE_DOCS=OFF","-DBUILD_TESTING=OFF"]
     build_dependency("third_party/MGARD","build/mgard_serial","install/mgard_install",mgard_options,build_max_cpus,silent_build)
-    format_options=(["-DMRCZ_WITH_MFEM=ON"] if "mfem" in formats else [])+(["-DMRCZ_WITH_NEKTARPP=ON"] if "nektar++" in formats else [])
-    cmake_build(lambda command:run_command(command,silent=silent_build),os.path.join(project_root,"c_codes"),build_path,os.path.join(project_root,"install"),format_options,build_max_cpus)
+    cmake_build(lambda command:run_command(command,silent=silent_build),os.path.join(project_root,"c_codes"),build_path,os.path.join(project_root,"install"),["-DMRCZ_WITH_MFEM=ON","-DMRCZ_WITH_NEKTARPP=ON"],build_max_cpus)
 
 # 安装这一步：把build里的MRCZ装到install_dir，不管build里的程序是不是最新的
 def install_project(install_dir,silent_build):
@@ -185,8 +187,6 @@ def run_experiment(tasks,install_dir):
         prediction_locality_csv_path=config.get("prediction_locality_csv_path")
         compression_only=config.get("compression_only",False)
         trials=config.get("trials",1)
-        if not isinstance(trials,int) or trials<=0:
-            raise ValueError(f"{task_name}的trials必须是正整数")
         csv_file_prefix=data_path
         if csv_path is not None:
             os.makedirs(csv_path,exist_ok=True)
@@ -210,8 +210,6 @@ def run_experiment(tasks,install_dir):
                         compression_output=run_command([compress_path]+arguments)
                         constant_fields={field for field in fields if f"Field {field} is compressed as constant:" in compression_output}
                         if prediction_locality_csv_path is not None:
-                            if len(fields)!=1 or eb_mode!="REL":
-                                raise ValueError("prediction locality CSV要求单个field和REL EB")
                             write_fdwz_prediction_locality(prediction_locality_csv_path,compression_output,fields[0],partition_num,eb)
                         if compression_only:
                             if cleanup_after_each_test:
@@ -244,11 +242,8 @@ def run_experiment(tasks,install_dir):
                             write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_PSNR",result["PSNR"])
                             # 最大误差与误差界之比，用来检查不保证误差界的方法（例如Marin）超界多少
                             write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_Max_Error_Ratio",result["max_err_ratio"])
-                            if field in stream_bitrates:
-                                coefficient_br,residual_br,separate_total_br=stream_bitrates[field]
-                                write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_Coefficient_BR",coefficient_br)
-                                write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_Residual_BR",residual_br)
-                                write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_Separately_Compressed_BR",separate_total_br)
+                            for column,value in stream_bitrates.get(field,{}).items():
+                                write_csv_item(rate_distortion_path,result_row,f"{csv_method_name}_{column}",value)
 
                             throughput_path=f"{csv_file_prefix}_{field}_throughput.csv"
                             throughput_row={**result_row,"Max CPUs":actual_max_cpus}
@@ -284,7 +279,7 @@ if __name__=="__main__":
     else:
         install_dir=resolve_install_dir(None,project_root) if config is None else config.install_dir
         if not arguments.no_build:
-            build_project(get_max_cpus(8),False,set() if config is None else {task["format"] for task in config.tasks})
+            build_project(get_max_cpus(8),False)
         if not arguments.no_install:
             install_project(install_dir,False)
         if not arguments.no_run:

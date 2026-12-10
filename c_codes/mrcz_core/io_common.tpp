@@ -102,17 +102,61 @@ namespace mrcz
         return task=="compress"?params.data_path:params.data_path+"_header.mrcz";
     }
 
-    // 读完header、知道文件里有多少element之后调用，确定要处理的element范围[element_begin_index,element_end_index)
+    // 压缩时给了-elements，就把压缩的element范围按[begin,end)写在这个文件里
     template<typename T>
-    void set_element_range(param_class<T> &params)
+    string element_range_path(const param_class<T> &params)
     {
+        return params.data_path+"_element_range.mrcz";
+    }
+
+    // 压缩时调用。给了-elements就写<input>_element_range.mrcz。没给时压缩整个文件，删掉以前压缩一部分element时留下的这个文件
+    template<typename T>
+    void save_element_range(const param_class<T> &params)
+    {
+        string range_path=element_range_path(params);
         if (!params.got_element_range)
         {
-            params.element_begin_index=0;
-            params.element_end_index=params.header.file_element_num;
+            filesystem::remove(range_path);
+            return;
         }
-        else if (params.element_end_index>params.header.file_element_num)
-            throw runtime_error("element范围超出文件中的element数量"+to_string(params.header.file_element_num));
+        ofstream range_file(range_path);
+        range_file<<"["<<params.element_begin_index<<","<<params.element_end_index<<")\n";
+        if (!range_file)
+            throw runtime_error("无法写入element范围: "+range_path);
+    }
+
+    // 读完header、知道文件里有多少element之后调用，确定要处理的element范围[element_begin_index,element_end_index)。
+    // 压缩时可选的范围是整个文件。解压时可选的范围是压缩时的范围：<input>_element_range.mrcz存在就从中读出，不存在说明压缩了整个文件。
+    // 没给-elements时处理整个可选范围，给了的话必须落在可选范围内
+    template<typename T>
+    void set_element_range(param_class<T> &params,const string &task)
+    {
+        uint64_t available_begin=0,available_end=params.header.file_element_num;
+        string range_path=element_range_path(params);
+        if (task=="decompress")
+        {
+            if (filesystem::exists(range_path))
+            {
+                ifstream range_file(range_path);
+                char left=0,comma=0,right=0;
+                range_file>>left>>available_begin>>comma>>available_end>>right;
+                if (!range_file or left!='[' or comma!=',' or right!=')' or available_begin>=available_end or available_end>params.header.file_element_num)
+                    throw runtime_error(range_path+"中的element范围无效，应为[begin,end)，文件中有"+to_string(params.header.file_element_num)+"个element");
+            }
+            params.compressed_element_begin_index=available_begin;
+            params.compressed_element_end_index=available_end;
+        }
+        if (!params.got_element_range)
+        {
+            params.element_begin_index=available_begin;
+            params.element_end_index=available_end;
+        }
+        else if (params.element_begin_index<available_begin or params.element_end_index>available_end)
+        {
+            if (task=="compress")
+                throw runtime_error("element范围超出文件中的element数量"+to_string(params.header.file_element_num));
+            throw runtime_error("解压的element范围["+to_string(params.element_begin_index)+","+to_string(params.element_end_index)+")不在压缩时的范围["+to_string(available_begin)+","+to_string(available_end)+")内");
+        }
         params.element_num_to_process=params.element_end_index-params.element_begin_index;
     }
 

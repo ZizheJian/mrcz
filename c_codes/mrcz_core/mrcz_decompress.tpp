@@ -20,7 +20,7 @@ namespace mrcz
         auto &inv_L2=inv_L[2];
         T abs_eb=this->abs_eb[field];
         T coeff_eb=abs_eb*coeff_eb_scale;
-        decompressed_data.resize(element_num_to_process*n012);
+        decompressed_data.resize(partitions.back().end_index*n012); // 只解压一部分partition时，输出只包含这些partition
         enum {zstd_phase,coeff_huffman_phase,residual_huffman_phase,coeff_reconstruct_phase,inverse_phase,residual_reconstruct_phase};
         phase_timer<measure_phase_time,6> timer({"Zstd","coefficient Huffman","residual Huffman","coefficient reconstruction","inverse","residual reconstruction"},partitions.size());
         vector<int32_t*> coeff_qb_by_thread(max_cpus,nullptr),err_qb_by_thread(max_cpus,nullptr);
@@ -90,6 +90,6 @@ namespace mrcz
         double end_time=omp_get_wtime();
         timer.print("MRCZ decompression");
         printf("Decompression time= %f seconds\n",end_time-start_time);
-        printf("\033[91mField= %s, decompression bandwidth per cpu= %f MB/s\033[0m\n",field.c_str(),element_num_to_process*n012*header.word_size/((end_time-start_time)*1024*1024*max_cpus));
+        printf("\033[91mField= %s, decompression bandwidth per cpu= %f MB/s\033[0m\n",field.c_str(),partitions.back().end_index*n012*header.word_size/((end_time-start_time)*1024*1024*max_cpus));
     }
 }

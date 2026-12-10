@@ -20,9 +20,13 @@ namespace mrcz
     void decompress_field_and_evaluate(param_class<T> &params,const string &field,DecompressField decompress_field)
     {
         double br=0,cr=0,max_err=0,mse=0,psnr=0;
-        ifstream compressed_file(params.data_path+"_"+field+"."+params.method,ios::binary);
+        string compressed_path=params.data_path+"_"+field+"."+params.method;
+        ifstream compressed_file(compressed_path,ios::binary);
         if (!compressed_file)
-            throw runtime_error("无法打开压缩文件: "+params.data_path+"_"+field+"."+params.method);
+            throw runtime_error("无法打开压缩文件: "+compressed_path);
+        // BR和CR按整个压缩文件和压缩时的element数算，只解压一部分element时也和压缩时一样
+        uint64_t compressed_element_num=params.compressed_element_end_index-params.compressed_element_begin_index;
+        double compressed_value_num=static_cast<double>(compressed_element_num)*params.header.element_size;
         compressed_file.seekg(1,ios::beg);
         unsigned char constant_flag=0;
         compressed_file.read(reinterpret_cast<char*>(&constant_flag),1);
@@ -32,38 +36,54 @@ namespace mrcz
             compressed_file.read(reinterpret_cast<char*>(&constant_value),sizeof(T));
             params.data_range_min[field]=params.data_range_max[field]=constant_value;
             params.decompressed_data.assign(params.element_num_to_process*params.header.element_size,constant_value);
-            br=static_cast<double>(compressed_file.tellg())*8/(params.element_num_to_process*params.header.element_size);
+            br=static_cast<double>(compressed_file.tellg())*8/compressed_value_num;
             cr=(params.header.word_size*8)/br;
         }
         else if (constant_flag==0)
         {
             uint64_t partition_num=0;
             compressed_file.read(reinterpret_cast<char*>(&partition_num),sizeof(partition_num));
-            if (partition_num==0 or partition_num>params.element_num_to_process)
+            if (partition_num==0 or partition_num>compressed_element_num)
                 throw runtime_error("bitstream中的partition数量无效: "+to_string(partition_num));
             if (params.partition_num!=0 and params.partition_num!=partition_num)
                 throw runtime_error("命令行指定的partition数量与bitstream不一致: requested="+to_string(params.partition_num)+", stored="+to_string(partition_num));
             params.partition_num=partition_num;
-            params.partitions.resize(partition_num);
-            for (uint64_t i=0;i<partition_num;i++)
-            {
-                auto &partition=params.partitions[i];
-                partition.partition_id=i;
-                partition.begin_index=(i*params.element_num_to_process)/partition_num;
-                partition.end_index=((i+1)*params.element_num_to_process)/partition_num;
-                partition.element_num=partition.end_index-partition.begin_index;
-            }
             compressed_file.read(reinterpret_cast<char*>(&params.data_range_min[field]),sizeof(T));
             compressed_file.read(reinterpret_cast<char*>(&params.data_range_max[field]),sizeof(T));
-            for (auto &partition:params.partitions)
+            vector<uint64_t> compressed_sizes(partition_num);
+            compressed_file.read(reinterpret_cast<char*>(compressed_sizes.data()),partition_num*sizeof(uint64_t));
+            // 按压缩时的公式算出每个partition在压缩范围内的位置，只保留和解压范围[begin,end)重叠的partition。
+            // 保留的partition从decoded_begin开始重新编号，解压出的数据从decoded_begin开始，之后再截取解压范围
+            uint64_t begin=params.element_begin_index-params.compressed_element_begin_index;
+            uint64_t end=params.element_end_index-params.compressed_element_begin_index;
+            uint64_t decoded_begin=0,skipped_bytes=0;
+            params.partitions.clear();
+            for (uint64_t i=0;i<partition_num;i++)
             {
-                uint64_t compressed_size=0;
-                compressed_file.read(reinterpret_cast<char*>(&compressed_size),sizeof(compressed_size));
-                partition.compressed_bs.resize(compressed_size);
+                uint64_t partition_begin=(i*compressed_element_num)/partition_num;
+                uint64_t partition_end=((i+1)*compressed_element_num)/partition_num;
+                if (partition_end<=begin)
+                {
+                    skipped_bytes+=compressed_sizes[i];
+                    continue;
+                }
+                if (partition_begin>=end)
+                    break;
+                if (params.partitions.empty())
+                    decoded_begin=partition_begin;
+                auto &partition=params.partitions.emplace_back();
+                partition.partition_id=params.partitions.size()-1;
+                partition.begin_index=partition_begin-decoded_begin;
+                partition.end_index=partition_end-decoded_begin;
+                partition.element_num=partition.end_index-partition.begin_index;
+                partition.compressed_bs.resize(compressed_sizes[i]);
             }
+            compressed_file.seekg(skipped_bytes,ios::cur);
             for (auto &partition:params.partitions)
                 compressed_file.read(reinterpret_cast<char*>(partition.compressed_bs.data()),partition.compressed_bs.size());
-            br=static_cast<double>(compressed_file.tellg())*8/(params.element_num_to_process*params.header.element_size);
+            if (!compressed_file)
+                throw runtime_error("压缩文件不完整: "+compressed_path);
+            br=static_cast<double>(filesystem::file_size(compressed_path))*8/compressed_value_num;
             cr=(params.header.word_size*8)/br;
             compressed_file.close();
             printf("Max CPUs= %d, partition num= %lu\n",params.max_cpus,params.partition_num);
@@ -76,6 +96,11 @@ namespace mrcz
                 partition.compressed_bs.clear();
                 partition.compressed_bs.shrink_to_fit();
             }
+            // 从所选partition解压出的数据里截取解压范围
+            uint64_t element_size=params.header.element_size;
+            auto &decompressed_data=params.decompressed_data;
+            decompressed_data.erase(decompressed_data.begin(),decompressed_data.begin()+(begin-decoded_begin)*element_size);
+            decompressed_data.resize(params.element_num_to_process*element_size);
         }
         else
             throw runtime_error("不支持的constant flag: "+to_string(constant_flag));

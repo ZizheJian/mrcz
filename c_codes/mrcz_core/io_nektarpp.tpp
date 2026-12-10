@@ -75,7 +75,7 @@ namespace mrcz
         }
         if (params.all_fields_to_process)
             params.fields_to_process=params.all_fields_in_file;
-        set_element_range(params);
+        set_element_range(params,task);
     }
 
     template<typename T>

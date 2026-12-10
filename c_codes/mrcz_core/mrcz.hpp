@@ -111,6 +111,8 @@ namespace mrcz
             bool got_element_range=false;
             uint64_t element_begin_index=0;
             uint64_t element_end_index=0; //内部统一使用[begin,end)半开区间
+            uint64_t compressed_element_begin_index=0;
+            uint64_t compressed_element_end_index=0; //解压时压缩数据覆盖的element范围[begin,end)，由set_element_range设置
 
             header_class header;
             unordered_map<string,T> data_range_min;
@@ -279,6 +281,8 @@ namespace mrcz
                 got_element_range=other.got_element_range;
                 element_begin_index=other.element_begin_index;
                 element_end_index=other.element_end_index;
+                compressed_element_begin_index=other.compressed_element_begin_index;
+                compressed_element_end_index=other.compressed_element_end_index;
 
                 header=other.header;
                 for (auto pair:other.data_range_min)

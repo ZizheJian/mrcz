@@ -242,7 +242,7 @@ namespace mrcz
             header.nekrs_has_tail=saved_tail_flag==EOF?min_max_size>0:saved_tail_flag==1;
 
         //////// 计算实际需要处理的element范围，并调整fields的起始和结束地址。其他方法可能读取未选中的field（例如Marin读取坐标），所以所有field都要调整 ////////
-        set_element_range(params);
+        set_element_range(params,task);
         for (auto &field:params.all_fields_in_file)
         {
             uint64_t component_num=nekrs_component_id(field)<0?1:header.nekrs_space_dimension;

@@ -130,7 +130,7 @@ namespace mrcz
         auto &header=params.header;
         auto &partitions=params.partitions;
         T abs_eb=params.abs_eb[field];
-        params.decompressed_data.resize(params.element_num_to_process*header.element_size);
+        params.decompressed_data.resize(partitions.back().end_index*header.element_size); // 只解压一部分partition时，输出只包含这些partition
         // 与其他backend一致，输出数组分配不计时；总解压时间包含hierarchy、plan生成、无损解压和预测重构。
         double start_time=omp_get_wtime();
 
@@ -170,7 +170,7 @@ namespace mrcz
         double end_time=omp_get_wtime();
         timer.print("FDWZ decompression");
         printf("Decompression time= %f seconds\n",end_time-start_time);
-        printf("\033[91mField= %s, decompression bandwidth per cpu= %f MB/s\n\033[0m",field.c_str(),params.element_num_to_process*layout.n012*header.word_size/((end_time-start_time)*1024*1024*params.max_cpus));
+        printf("\033[91mField= %s, decompression bandwidth per cpu= %f MB/s\n\033[0m",field.c_str(),partitions.back().end_index*layout.n012*header.word_size/((end_time-start_time)*1024*1024*params.max_cpus));
     }
 }
 

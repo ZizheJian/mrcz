@@ -104,7 +104,7 @@ namespace mrcz
         //////// 生成all_fields_in_file,fields_to_process ////////
         params.all_fields_in_file.push_back("no_name_field");
         params.fields_to_process=params.all_fields_in_file;
-        set_element_range(params);
+        set_element_range(params,task);
     }
 
     // 只需要写header，没有element map

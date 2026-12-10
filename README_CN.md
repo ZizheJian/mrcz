@@ -89,7 +89,7 @@ cmake --install build
 
 安装后的命令行程序位于`install/bin/mrcz_compress`和`install/bin/mrcz_decompress`。
 
-默认只编译NekRS格式。需要读取MFEM或Nektar++数据时，在`cmake -S c_codes`命令中加上`-DMRCZ_WITH_MFEM=ON`（需先按上面的步骤构建MFEM）或`-DMRCZ_WITH_NEKTARPP=ON`。实验驱动程序会在配置用到相应格式时自动打开这些选项。
+默认只编译NekRS格式。需要读取MFEM或Nektar++数据时，在`cmake -S c_codes`命令中加上`-DMRCZ_WITH_MFEM=ON`（需先按上面的步骤构建MFEM）或`-DMRCZ_WITH_NEKTARPP=ON`。实验驱动程序总是构建MFEM并打开这两个选项，编出来的程序能读三种格式。
 
 ## 快速上手
 
@@ -105,7 +105,7 @@ install/bin/mrcz_compress -format nekrs -i third_party/pySEMTools/examples/data/
 install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/data/mixlay0.f00001 -fields '[UX,P]' -M REL 1e-4 -method FDWZ -max-cpus 8
 ```
 
-每个field的压缩结果写入`<输入文件>_<field>.<方法>`，同时生成元数据文件`<输入文件>_header.mrcz`和`<输入文件>_element_map.mrcz`。解压程序输出压缩比、比特率、最大误差和PSNR，并把解压的field和element写入与输入格式相同的`<输入文件>.<方法>.bin`。NekRS格式中，矢量field里没有解压的分量，以及排在所选标量之前但没有解压的标量都写成0，所以任意选择field都能得到合法的文件。MFEM的GridFunction必须覆盖全部element，只解压部分element时不生成这个文件。两个程序接受相同的参数：
+每个field的压缩结果写入`<输入文件>_<field>.<方法>`，同时生成元数据文件`<输入文件>_header.mrcz`和`<输入文件>_element_map.mrcz`。给了`-elements`时，压缩程序还把压缩的element范围记在`<输入文件>_element_range.mrcz`里。解压程序输出压缩比、比特率、最大误差和PSNR，并把解压的field和element写入与输入格式相同的`<输入文件>.<方法>.bin`。NekRS格式中，矢量field里没有解压的分量，以及排在所选标量之前但没有解压的标量都写成0，所以任意选择field都能得到合法的文件。MFEM的GridFunction必须覆盖全部element，只解压部分element时不生成这个文件。两个程序接受相同的参数：
 
 | 参数 | 含义 |
 |---|---|
@@ -113,7 +113,7 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 | `-i PATH` | 输入数据文件 |
 | `-mesh PATH` | 网格文件，使用MFEM格式时必须指定 |
 | `-fields [F1,F2,...]` | 要处理的field，默认处理全部field |
-| `-elements [begin,end)` | 要处理的连续element范围 |
+| `-elements [begin,end)` | 要处理的连续element范围。压缩时默认压缩整个文件。解压时默认解压整个压缩范围，给出的范围必须落在压缩范围内，只解压和这个范围重叠的partition |
 | `-M ABS\|REL EB` | 误差控制模式和误差值 |
 | `-method NAME` | `FDWZ`、`MRCZ`、`Marin`，或带布局的baseline，例如`SZ3-4D`、`ZFP-3D-fused` |
 | `-max-cpus N` | OpenMP线程数 |

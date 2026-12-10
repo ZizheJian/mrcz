@@ -130,6 +130,7 @@ namespace mrcz
         validate_fields_in_file(params);
         params.default_init();
         save_header_and_element_map(params,"compress");
+        save_element_range(params);
         params.max_cpus=get_max_cpus(static_cast<int>(min<uint64_t>(params.max_cpus,params.element_num_to_process)));
         if (params.partition_num==0)
             params.partition_num=params.max_cpus;
