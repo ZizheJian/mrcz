@@ -61,7 +61,9 @@ function(add_mrcz_executable target source)
         ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/SZ3/include
         ${CMAKE_BINARY_DIR}/sz3_build/include
         ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/SZ2/sz/include)
-    target_compile_options(${target} PRIVATE -Wall -Ofast -march=native -Wno-dangling-else)
+    # 浮点运算严格按源码顺序：-ffp-contract=off不把乘加合并成FMA，也不用-ffast-math重排运算，这样解压逐位重现压缩时的运算。
+    # -fno-math-errno和-fno-trapping-math不改变计算结果，只让编译器能向量化，压缩速度和-Ofast相同
+    target_compile_options(${target} PRIVATE -Wall -O3 -ffp-contract=off -fno-math-errno -fno-trapping-math -march=native -Wno-dangling-else)
     target_link_libraries(${target} PRIVATE mrcz::mrcz parsers zfp SZ3 SZ mrcz_qoz_bridge mgard::mgard marin_dlt_truncation ${SPERR_INSTALL_PATH}/lib64/libSPERR.a)
 endfunction()
 
