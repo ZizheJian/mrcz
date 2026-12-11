@@ -81,7 +81,12 @@ def parse_mrcz_stream_bitrates(output):
         stream_bitrates[values["Field"]]={"Coefficient_BR":float(values["coefficient"]),"Residual_BR":float(values["residual"]),"Separately_Compressed_BR":float(values["separately compressed total"])}
     return stream_bitrates
 
-# FDWZ-ablation开启-analyze-fdwz-prediction-locality时打印pivot stride和每种预测方式的误差统计
+# 论文5.5节（Prediction Along the Element-Index Dimension）的表：比较三种预测方式，说明FDWZ只在element内部预测是对的。
+# FDWZ-ablation开启-analyze-fdwz-prediction-locality时，压缩前用原始值对同一批目标点预测，目标是非pivot element中的非角点：
+#   element-local是FDWZ自己在element内部的插值；
+#   element-index沿element的存储顺序，用相邻element同一位置的值插值，每个partition里每隔pivot stride个element取一个pivot作为已知值；
+#   shuffled-element-index先在partition内随机打乱element的顺序，再沿存储顺序插值，用来看存储顺序本身带有多少相关性。
+# 程序先打印pivot stride，再为每种方式打印NRMSE、NMAE（都除以field的值域）、按2*abs_eb量化后的预测误差的熵和参与的值数
 def parse_fdwz_prediction_locality(output):
     results={}
     pivot_stride=None
@@ -93,6 +98,9 @@ def parse_fdwz_prediction_locality(output):
             results[values["method"]]={"nrmse":float(values["NRMSE"]),"nmae":float(values["NMAE"]),"entropy":float(values["entropy"]),"value_num":int(values["value num"])}
     return pivot_stride,results
 
+# 把三种预测方式的结果写成一张小表，每种方式一行。
+# selection_rel_eb是这次运行的REL EB：element-local用FDWZ在这个EB下选出的预测顺序，熵也按这个EB量化。
+# 每次调用都整个重写path，所以只能用于只运行一次的task，见load_config
 def write_fdwz_prediction_locality(path,output,field,partition_num,selection_rel_eb):
     pivot_stride,results=parse_fdwz_prediction_locality(output)
     expected_methods=("element-local","element-index","shuffled-element-index")
@@ -119,22 +127,36 @@ def extra_parameter_arguments(extra_parameters):
         arguments+=["-"+name,str(value).lower() if isinstance(value,bool) else value]
     return arguments
 
+# prediction_locality_csv_path：写了时把三种预测方式的比较写到这个CSV，见parse_fdwz_prediction_locality。
+# 需要用FDWZ-ablation，并在extra_parameters里打开analyze-fdwz-prediction-locality，否则程序不打印这些结果，写CSV时会报错
 required_task_keys=("name","data_path","format","field_list","eb_mode","eb_list","method_list","max_cpus_list")
-optional_task_keys=("mesh_path","partition_num","elements","extra_parameters","csv_path","prediction_locality_csv_path","compression_only","trials","cleanup_after_each_test")
+optional_task_keys=("mesh_path","partition_num","elements","extra_parameters","csv_path","prediction_locality_csv_path",
+                    "compression_only","trials","cleanup_after_each_test")
 path_task_keys=("data_path","mesh_path","csv_path","prediction_locality_csv_path")
 
-# 读取config，检查参数，把相对路径换成项目内的绝对路径。返回的slurm是作业资源，config里没写时为None
+# 读取config，检查参数，把相对路径换成项目内的绝对路径。
+# 返回ExperimentConfig：
+#   slurm是作业资源，没写时为None；
+#   tasks是task列表，没写时为空列表；
+#   install_dir是安装目录的绝对路径，没写时为项目根目录下的install
 def load_config(config_path):
-    config=load_experiment_config(config_path,required_keys=required_task_keys,optional_keys=optional_task_keys,path_keys=path_task_keys,project_root=project_root)
+    config=load_experiment_config(config_path,required_keys=required_task_keys,optional_keys=optional_task_keys,
+                                  path_keys=path_task_keys,project_root=project_root)
     for task in config.tasks:
         if task["format"]=="mfem" and not task.get("mesh_path"):
             raise ValueError(f"{task['name']}使用MFEM格式但没有mesh_path")
         trials=task.get("trials",1)
         if not isinstance(trials,int) or trials<=0:
             raise ValueError(f"{task['name']}的trials必须是正整数")
-        # prediction locality的CSV每次运行都整个重写，所以这样的task只能运行一次：field、方法、EB、CPU数各一个，trials为1，并且用REL EB
-        if task.get("prediction_locality_csv_path") is not None and (any(len(task[key])!=1 for key in ("field_list","method_list","eb_list","max_cpus_list")) or trials!=1 or task["eb_mode"]!="REL"):
-            raise ValueError(f"{task['name']}写了prediction_locality_csv_path，field、方法、EB、CPU数只能各有一个，trials只能为1，eb_mode必须是REL")
+        # prediction locality测试的结果CSV每次运行都整个重写，所以这样的task只能运行一次。表里记的是REL EB，所以eb_mode必须是REL
+        if task.get("prediction_locality_csv_path") is not None:
+            for key in ("field_list","method_list","eb_list","max_cpus_list"):
+                if len(task[key])!=1:
+                    raise ValueError(f"{task['name']}写了prediction_locality_csv_path，{key}只能有一个值")
+            if trials!=1:
+                raise ValueError(f"{task['name']}写了prediction_locality_csv_path，trials只能为1")
+            if task["eb_mode"]!="REL":
+                raise ValueError(f"{task['name']}写了prediction_locality_csv_path，eb_mode必须是REL")
     return config
 
 # 用CMake配置、编译并安装一个依赖库，路径都相对于项目根目录
@@ -211,6 +233,7 @@ def run_experiment(tasks,install_dir):
                         arguments+=extra_parameter_arguments(extra_parameters)
                         compression_output=run_command([compress_path]+arguments)
                         constant_fields={field for field in fields if f"Field {field} is compressed as constant:" in compression_output}
+                        # 三种预测方式的比较只在压缩输出里
                         if prediction_locality_csv_path is not None:
                             write_fdwz_prediction_locality(prediction_locality_csv_path,compression_output,fields[0],partition_num,eb)
                         if compression_only:
@@ -262,7 +285,7 @@ def run_experiment(tasks,install_dir):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description="默认依次编译、安装MRCZ，再运行configs目录中的实验配置，编译和安装都可以单独关掉",allow_abbrev=False)
-    parser.add_argument("config",help="configs中的配置名称，或配置文件路径。MRCZ装到config的install_dir，没写时装到install，然后运行config中的task。没有task的config只编译和安装，例如configs/install.json")
+    parser.add_argument("config",help="configs中的配置名称，或配置文件路径。")
     parser.add_argument("--no-build",action="store_true",help="不编译。默认编译并安装依赖库，再把MRCZ编译到build")
     parser.add_argument("--no-install",action="store_true",help="不安装。默认把build里的MRCZ装到config的install_dir，没写时装到install")
     parser.add_argument("--submit",action="store_true",help="当前机器上什么都不做，把去掉--submit的同一条命令按config中slurm的资源提交成Slurm作业。日志写到results/slurm")
