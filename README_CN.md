@@ -136,10 +136,10 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 python3 t1_start_c_code.py configs/all_small_datasets.json
 ```
 
-`--no-build`、`--no-install`、`--no-run`分别关掉其中一步。只编译时可以不给config：
+`--no-build`、`--no-install`分别关掉其中一步。config总是要给的，安装目录总是从config来。没有task的config只编译和安装，`configs/install.json`是`{}`，装到`install/`：
 
 ```bash
-python3 t1_start_c_code.py --no-install --no-run
+python3 t1_start_c_code.py install
 ```
 
 config顶层是object，`tasks`是task列表，只有一个task时也写成列表：
@@ -178,8 +178,9 @@ config顶层是object，`tasks`是task列表，只有一个task时也写成列�
 ```bash
 # 作业里编译、安装、运行
 python3 t1_start_c_code.py pb0_fig8_alpha_sweep --submit
-# 先在登录节点上编译、安装，作业只运行。之后只要不再往这个安装目录里装，重新编译也不影响这个作业
-python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-run
+# 先在登录节点上用configs/install.json编译、安装到同一个目录install/，作业只运行。
+# 之后只要不再往这个安装目录里装，重新编译也不影响这个作业
+python3 t1_start_c_code.py install
 python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-build --no-install --submit
 # 作业开始时把build/里当时的程序装到安装目录，再运行
 python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-build --submit

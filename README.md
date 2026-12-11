@@ -136,10 +136,10 @@ Each compressed field is written to `<input>_<field>.<method>`, together with th
 python3 t1_start_c_code.py configs/all_small_datasets.json
 ```
 
-`--no-build`, `--no-install` and `--no-run` each turn off one step. A configuration is not needed when only building:
+`--no-build` and `--no-install` each turn off one step. A configuration is always given, and the install directory always comes from it. A configuration without tasks only builds and installs. `configs/install.json` is `{}` and installs into `install/`:
 
 ```bash
-python3 t1_start_c_code.py --no-install --no-run
+python3 t1_start_c_code.py install
 ```
 
 A configuration is an object whose `tasks` list holds the tasks, and it stays a list even with a single task:
@@ -178,8 +178,9 @@ With `--submit`, nothing happens on the current machine: the same command withou
 ```bash
 # The job builds, installs and runs
 python3 t1_start_c_code.py pb0_fig8_alpha_sweep --submit
-# Build and install on the login node, and let the job only run. As long as nothing else is installed into that directory, later rebuilds do not affect the job
-python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-run
+# Build and install on the login node with configs/install.json, which installs into the same directory install/, and let the job only run.
+# As long as nothing else is installed into that directory, later rebuilds do not affect the job
+python3 t1_start_c_code.py install
 python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-build --no-install --submit
 # When the job starts, install the programs currently in build/, then run
 python3 t1_start_c_code.py pb0_fig8_alpha_sweep --no-build --submit

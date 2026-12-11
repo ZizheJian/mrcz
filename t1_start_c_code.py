@@ -2,7 +2,7 @@ import argparse,csv,os,shutil
 from third_party.get_max_cpus.py_codes.get_max_cpus import get_max_cpus
 from third_party.run_command.run_command import run_command
 from third_party.csv_tools.py_codes.write_csv_item import write_csv_item
-from third_party.experiment_launcher.py_codes.experiment_launcher import cmake_build,cmake_build_and_install,cmake_install,job_command_from_argv,load_experiment_config,resolve_config_path,resolve_install_dir,submit_slurm_job
+from third_party.experiment_launcher.py_codes.experiment_launcher import cmake_build,cmake_build_and_install,cmake_install,job_command_from_argv,load_experiment_config,resolve_config_path,submit_slurm_job
 
 project_root=os.path.dirname(os.path.abspath(__file__))
 config_directory=os.path.join(project_root,"configs")
@@ -162,8 +162,10 @@ def build_project(build_max_cpus,silent_build):
 def install_project(install_dir,silent_build):
     cmake_install(lambda command:run_command(command,silent=silent_build),build_path,install_dir)
 
-# 运行这一步：依次运行config中的task，使用install_dir/bin中的程序
+# 运行这一步：依次运行config中的task，使用install_dir/bin中的程序。config里没有task时什么都不做
 def run_experiment(tasks,install_dir):
+    if not tasks:
+        return
     compress_path=os.path.join(install_dir,"bin/mrcz_compress")
     decompress_path=os.path.join(install_dir,"bin/mrcz_decompress")
     for path in (compress_path,decompress_path):
@@ -259,28 +261,21 @@ def run_experiment(tasks,install_dir):
                             cleanup_test_outputs(data_path,method,fields)
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser(description="默认依次编译、安装、运行configs目录中的MRCZ实验配置，每一步都可以单独关掉",allow_abbrev=False)
-    parser.add_argument("config",nargs="?",help="configs中的配置名称，或配置文件路径。加了--no-run时可以不给，这时装到install")
+    parser=argparse.ArgumentParser(description="默认依次编译、安装MRCZ，再运行configs目录中的实验配置，编译和安装都可以单独关掉",allow_abbrev=False)
+    parser.add_argument("config",help="configs中的配置名称，或配置文件路径。MRCZ装到config的install_dir，没写时装到install，然后运行config中的task。没有task的config只编译和安装，例如configs/install.json")
     parser.add_argument("--no-build",action="store_true",help="不编译。默认编译并安装依赖库，再把MRCZ编译到build")
     parser.add_argument("--no-install",action="store_true",help="不安装。默认把build里的MRCZ装到config的install_dir，没写时装到install")
-    parser.add_argument("--no-run",action="store_true",help="不运行实验。默认用安装目录里的程序运行config中的task")
     parser.add_argument("--submit",action="store_true",help="当前机器上什么都不做，把去掉--submit的同一条命令按config中slurm的资源提交成Slurm作业。日志写到results/slurm")
     arguments=parser.parse_args()
-    config=None
-    if arguments.config is not None:
-        config_path=resolve_config_path(arguments.config,config_directory)
-        config=load_config(config_path)
-    elif not arguments.no_run or arguments.submit:
-        parser.error("运行实验或提交作业时必须给config")
+    config_path=resolve_config_path(arguments.config,config_directory)
+    config=load_config(config_path)
     if arguments.submit:
         if config.slurm is None:
             parser.error(f"{config_path}里没有slurm，不能提交作业。需要提交时，在config顶层加上\"slurm\":{{...}}")
         submit_slurm_job(job_command_from_argv(),config.slurm,job_name=os.path.splitext(os.path.basename(config_path))[0],output_path=slurm_log_path,account=slurm_account,environment=job_environment)
     else:
-        install_dir=resolve_install_dir(None,project_root) if config is None else config.install_dir
         if not arguments.no_build:
             build_project(get_max_cpus(8),False)
         if not arguments.no_install:
-            install_project(install_dir,False)
-        if not arguments.no_run:
-            run_experiment(config.tasks,install_dir)
+            install_project(config.install_dir,False)
+        run_experiment(config.tasks,config.install_dir)
