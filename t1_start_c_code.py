@@ -2,7 +2,7 @@ import argparse,csv,os,shutil
 from third_party.get_max_cpus.py_codes.get_max_cpus import get_max_cpus
 from third_party.run_command.run_command import run_command
 from third_party.csv_tools.py_codes.write_csv_item import write_csv_item
-from third_party.experiment_launcher.py_codes.experiment_launcher import cmake_build,cmake_build_and_install,cmake_install,job_command_from_argv,load_experiment_config,resolve_config_path,submit_slurm_job
+from third_party.experiment_launcher.py_codes.experiment_launcher import cmake_build,cmake_install,job_command_from_argv,load_experiment_config,resolve_config_path,submit_slurm_job
 
 project_root=os.path.dirname(os.path.abspath(__file__))
 config_directory=os.path.join(project_root,"configs")
@@ -159,13 +159,22 @@ def load_config(config_path):
                 raise ValueError(f"{task['name']}写了prediction_locality_csv_path，eb_mode必须是REL")
     return config
 
-# 用CMake配置、编译并安装一个依赖库，路径都相对于项目根目录
+# 用CMake配置、编译并安装一个依赖库，三个路径都相对于项目根目录
 def build_dependency(source_path,dependency_build_path,install_path,options,build_max_cpus,silent_build):
-    cmake_build_and_install(lambda command:run_command(command,silent=silent_build),*(os.path.join(project_root,path) for path in (source_path,dependency_build_path,install_path)),options,build_max_cpus)
+    run=lambda command:run_command(command,silent=silent_build)
+    source_path=os.path.join(project_root,source_path)
+    dependency_build_path=os.path.join(project_root,dependency_build_path)
+    install_path=os.path.join(project_root,install_path)
+    cmake_build(run,source_path,dependency_build_path,install_path,options,build_max_cpus)
+    cmake_install(run,dependency_build_path,install_path)
 
-# 编译并安装MFEM。generate_mfem_and_nektar_data.py也调用这个函数，两处使用同样的编译选项
+# 编译并安装MFEM。generate_mfem_and_nektar_data.py也调用这个函数，两处使用同样的编译选项。
+# 编译选项：Release是编译优化；关掉测试（MFEM默认打开）；例子和miniapps默认就不编，这里也写明关掉
 def build_mfem(build_max_cpus,silent_build):
-    build_dependency("third_party/mfem","build/mfem_build","install/mfem_install",["-DCMAKE_BUILD_TYPE=Release","-DMFEM_ENABLE_TESTING=OFF","-DMFEM_ENABLE_EXAMPLES=OFF","-DMFEM_ENABLE_MINIAPPS=OFF"],build_max_cpus,silent_build)
+    mfem_options=["-DCMAKE_BUILD_TYPE=Release","-DMFEM_ENABLE_TESTING=OFF","-DMFEM_ENABLE_EXAMPLES=OFF",
+                  "-DMFEM_ENABLE_MINIAPPS=OFF"]
+    build_dependency("third_party/mfem","build/mfem_build","install/mfem_install",mfem_options,build_max_cpus,
+                     silent_build)
 
 # 编译这一步：编译并安装依赖库（装在install下的*_install里，MRCZ链接时要用），再把MRCZ编译到build，MRCZ本身不安装。
 # build里配置的默认安装目录是install，所以直接运行cmake --install build时装到install。
@@ -174,11 +183,25 @@ def build_project(build_max_cpus,silent_build):
     if shutil.which("protoc") is None:
         raise RuntimeError("构建MGARD前需要可用的protobuf和protoc；在Anvil上请先运行module load protobuf/3.11.4")
     # SPERR的CMakeLists无法由主项目直接安装，需要单独构建和安装。
-    build_dependency("third_party/sperr","build/sperr_build","install/sperr_install",["-DBUILD_SHARED_LIBS=OFF"],build_max_cpus,silent_build)
+    # SPERR默认编动态库，-DBUILD_SHARED_LIBS=OFF改成编静态库libSPERR.a，c_codes/CMakeLists.txt按这个路径链接
+    build_dependency("third_party/sperr","build/sperr_build","install/sperr_install",["-DBUILD_SHARED_LIBS=OFF"],
+                     build_max_cpus,silent_build)
     build_mfem(build_max_cpus,silent_build)
-    mgard_options=["-DCMAKE_BUILD_TYPE=Release","-DMGARD_ENABLE_SERIAL=ON","-DMGARD_ENABLE_OPENMP=OFF","-DMGARD_ENABLE_CUDA=OFF","-DMGARD_ENABLE_HIP=OFF","-DMGARD_ENABLE_SYCL=OFF","-DMGARD_ENABLE_MDR=OFF","-DMGARD_ENABLE_UNSTRUCTURED=OFF","-DMGARD_ENABLE_BENCHMARKS=OFF","-DMGARD_ENABLE_DOCS=OFF","-DBUILD_TESTING=OFF"]
-    build_dependency("third_party/MGARD","build/mgard_serial","install/mgard_install",mgard_options,build_max_cpus,silent_build)
-    cmake_build(lambda command:run_command(command,silent=silent_build),os.path.join(project_root,"c_codes"),build_path,os.path.join(project_root,"install"),["-DMRCZ_WITH_MFEM=ON","-DMRCZ_WITH_NEKTARPP=ON"],build_max_cpus)
+    # MGARD的编译选项：
+    #   Release是编译优化；
+    #   只开SERIAL后端、关掉OpenMP：MRCZ已经用自己的OpenMP线程并行处理各个partition，每个线程里调用串行的MGARD，MGARD再开线程就会和外层抢核；
+    #   关掉CUDA、HIP、SYCL：不用GPU，也就不需要这些工具链；
+    #   关掉MDR和UNSTRUCTURED：MRCZ用不到这两个功能；
+    #   关掉BENCHMARKS、DOCS和BUILD_TESTING：不编基准测试、文档和测试。
+    # 除了BUILD_TESTING（MGARD通过CTest默认打开），其余选项都和MGARD的默认值相同，写出来是为了不依赖默认值
+    mgard_options=["-DCMAKE_BUILD_TYPE=Release","-DMGARD_ENABLE_SERIAL=ON","-DMGARD_ENABLE_OPENMP=OFF",
+                   "-DMGARD_ENABLE_CUDA=OFF","-DMGARD_ENABLE_HIP=OFF","-DMGARD_ENABLE_SYCL=OFF",
+                   "-DMGARD_ENABLE_MDR=OFF","-DMGARD_ENABLE_UNSTRUCTURED=OFF","-DMGARD_ENABLE_BENCHMARKS=OFF",
+                   "-DMGARD_ENABLE_DOCS=OFF","-DBUILD_TESTING=OFF"]
+    build_dependency("third_party/MGARD","build/mgard_serial","install/mgard_install",mgard_options,build_max_cpus,
+                     silent_build)
+    cmake_build(lambda command:run_command(command,silent=silent_build),os.path.join(project_root,"c_codes"),build_path,
+                os.path.join(project_root,"install"),["-DMRCZ_WITH_MFEM=ON","-DMRCZ_WITH_NEKTARPP=ON"],build_max_cpus)
 
 # 安装这一步：把build里的MRCZ装到install_dir，不管build里的程序是不是最新的
 def install_project(install_dir,silent_build):
