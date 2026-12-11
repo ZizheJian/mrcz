@@ -295,7 +295,9 @@ if __name__=="__main__":
     if arguments.submit:
         if config.slurm is None:
             parser.error(f"{config_path}里没有slurm，不能提交作业。需要提交时，在config顶层加上\"slurm\":{{...}}")
-        submit_slurm_job(job_command_from_argv(),config.slurm,job_name=os.path.splitext(os.path.basename(config_path))[0],output_path=slurm_log_path,account=slurm_account,environment=job_environment)
+        job_name=os.path.splitext(os.path.basename(config_path))[0]
+        submit_slurm_job(job_command_from_argv(),config.slurm,job_name=job_name,output_path=slurm_log_path,
+                         account=slurm_account,environment=job_environment)
     else:
         if not arguments.no_build:
             build_project(get_max_cpus(8),False)
