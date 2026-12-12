@@ -120,6 +120,7 @@ Each compressed field is written to `<prefix>_<field>.<method>`, together with t
 | `-partition-num N` | Number of independently compressed partitions |
 | `-z PREFIX` | Path prefix of the compressed fields and the metadata files; the default is the path given by `-i` |
 | `-o PATH` | Decompressor only: path of the decompressed file; the default is `<prefix>.<method>.bin` |
+| `-compute-precision auto\|double` | Compressor only: precision of the computation. `auto`, the default, uses the precision of the data; `double` also computes float data in double |
 | `-reconstructed-output PATH` | Writes the reconstructed field during decompression |
 
 `MRCZ` and `FDWZ` use fixed configurations. Tuning and analysis options, such as `-transform`, `-fdwz-huffman-tree-num`, and `-analyze-fdwz-tree-distributions`, apply only to `MRCZ-ablation` and `FDWZ-ablation` and are listed in `c_codes/mrcz_core/parse_compress_args.hpp`. Passing them with `MRCZ` or `FDWZ` is an error.

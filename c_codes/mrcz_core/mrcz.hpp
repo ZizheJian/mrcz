@@ -100,7 +100,7 @@ namespace mrcz
             string eb_mode;
             T input_eb;
             unordered_map<string,T> abs_eb,rel_eb; //每个field的绝对误差和相对误差
-            string compute_precision="auto"; //auto、float或double；double输入不会降为float
+            string compute_precision="auto"; //auto按数据本身的精度计算，double时float数据也转成double计算
             string method;
             string reconstructed_output_path;
             string compressed_prefix; //压缩文件、header、element map和element范围的路径前缀，由-z给出，没给时用data_path

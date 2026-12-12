@@ -120,6 +120,7 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 | `-partition-num N` | 独立压缩的partition数量 |
 | `-z PREFIX` | 各field的压缩结果和元数据文件的路径前缀，默认是`-i`给出的路径 |
 | `-o PATH` | 只用于解压：解压文件的路径，默认是`<前缀>.<方法>.bin` |
+| `-compute-precision auto\|double` | 只用于压缩：计算用的精度。默认的`auto`按数据本身的精度计算；`double`时float数据也转成double计算 |
 | `-reconstructed-output PATH` | 解压时输出重建场 |
 
 `MRCZ`和`FDWZ`使用固定配置。`-transform`、`-fdwz-huffman-tree-num`、`-analyze-fdwz-tree-distributions`等调参和分析选项只对`MRCZ-ablation`和`FDWZ-ablation`有效，完整列表见`c_codes/mrcz_core/parse_compress_args.hpp`。把这些选项传给`MRCZ`或`FDWZ`会报错。

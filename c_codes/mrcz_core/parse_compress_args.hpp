@@ -227,8 +227,8 @@ namespace mrcz
                 if (i+1>=argc)
                     throw runtime_error("缺少-compute-precision参数后的计算精度");
                 params.compute_precision=argv[++i];
-                if (params.compute_precision!="auto" and params.compute_precision!="float" and params.compute_precision!="double")
-                    throw runtime_error("-compute-precision必须是auto、float或double");
+                if (params.compute_precision!="auto" and params.compute_precision!="double")
+                    throw runtime_error("-compute-precision必须是auto或double");
             }
             else if (string(argv[i])=="-max-cpus")
             {

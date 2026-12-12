@@ -104,8 +104,8 @@ namespace mrcz
             params.set_error_bounds(field,global_max-global_min);
             printf("Data range: [%f, %f], abs_eb=%e, rel_eb=%e\n",global_min,global_max,params.abs_eb[field],params.rel_eb[field]);
 
-            // float数据在误差界很小时用double计算，避免float的舍入误差超过误差界
-            bool use_double=is_same_v<T,double> or params.compute_precision=="double" or (params.compute_precision=="auto" and params.rel_eb[field]<1e-4);
+            // 默认按数据本身的精度计算。-compute-precision double时float数据也转成double计算
+            bool use_double=is_same_v<T,double> or params.compute_precision=="double";
             printf("Compute precision= %s\n",use_double?"double":"float");
             if constexpr (is_same_v<T,float>)
                 if (use_double)
