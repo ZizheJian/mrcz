@@ -7,7 +7,7 @@
       "format":"nekrs",
       "field_list":["UX","UY","UZ","P","S00"],
       "eb_mode":"REL",
-      "eb_list":[0.0000001,0.00000001],
+      "eb_list":[0.0000001],
       "method_list":["MGARD-1D"],
       "max_cpus_list":[8],
       "partition_num":128,

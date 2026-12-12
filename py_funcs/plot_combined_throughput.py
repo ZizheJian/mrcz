@@ -13,7 +13,7 @@ apply_paper_style(svg_hashsalt="mrcz-combined-throughput",serif_fonts=["STIXGene
 methods=TIMING_METHODS
 colors=METHOD_COLORS
 tasks=("Compression","Decompression")
-datasets=[("pb0",7,8,64,[1e-2,1e-3,1e-4,1e-5,1e-6]),("jicf0",8,16,128,[1e-4,1e-5,1e-6,1e-7,1e-8])]
+datasets=[("pb0",7,8,64,[1e-2,1e-3,1e-4,1e-5,1e-6]),("jicf0",8,16,128,[1e-3,1e-4,1e-5,1e-6,1e-7])]
 PLOT_ASPECT_RATIOS=(2.0,2.0,2.0,2.0)
 WIDTH_FRACTION=2*math.sqrt(2)/3
 ROW_CONTENT_GAP_PT=6.0
