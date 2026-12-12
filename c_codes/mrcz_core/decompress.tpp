@@ -210,8 +210,6 @@ namespace mrcz
         validate_common_params(params);
         if (params.data_path.empty() and params.compressed_prefix.empty())
             throw runtime_error("解压时必须用-z给出压缩文件的路径前缀，或者用-i给出原始文件");
-        if (params.format=="mfem" and params.data_path.empty())
-            throw runtime_error("MFEM格式解压时也要用-i给出原始文件，用来构造GridFunction的有限元空间");
         create_parent_directory(decompressed_file_path(params));
         if (params.method.empty())
             params.method="MRCZ";

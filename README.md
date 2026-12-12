@@ -110,7 +110,7 @@ Each compressed field is written to `<prefix>_<field>.<method>`, together with t
 | Option | Meaning |
 |---|---|
 | `-format nekrs\|mfem\|nektar++` | Input format |
-| `-i PATH` | Original data file. The compressor requires it; the decompressor uses it to compute the errors, and also needs it for MFEM |
+| `-i PATH` | Original data file. The compressor requires it, and the decompressor uses it to compute the errors |
 | `-mesh PATH` | Mesh file, required for MFEM |
 | `-fields [F1,F2,...]` | Fields to process. All fields are processed by default |
 | `-elements [begin,end)` | Contiguous element range to process. The compressor compresses the whole file by default. The decompressor decompresses the whole compressed range by default, a given range must lie inside it, and only the partitions that overlap the range are decompressed |

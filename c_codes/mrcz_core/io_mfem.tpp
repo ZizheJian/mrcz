@@ -44,6 +44,16 @@ namespace mrcz
             }
     };
 
+    // 用header和dof_num个0拼出gf文本。读进GridFunction后得到和原文件相同的finite element space，数据都是0，用在手头没有原始gf文件的时候
+    inline string mfem_placeholder_gf(const string &original_header,uint64_t dof_num)
+    {
+        string text=original_header+"\n";
+        text.reserve(text.size()+2*dof_num);
+        for (uint64_t i=0;i<dof_num;i++)
+            text+="0\n";
+        return text;
+    }
+
     template<typename T>
     void read_header_mfem(param_class<T> &params,const string &task)
     {
@@ -70,10 +80,16 @@ namespace mrcz
             header.original_header=header.original_header.substr(0,last2n+1);
         }
         //////// 读取mfem的一些信息 ////////
+        // 压缩时用原始gf文件构造GridFunction。解压时可以没有原始文件，用header和dof数量拼出的占位gf构造同样的finite element space
         ifstream mesh_f(params.mesh_path);
         mfem::Mesh mesh(mesh_f,1,1);
-        ifstream solution_f(params.data_path);
-        mfem::GridFunction gf(&mesh,solution_f);
+        ifstream solution_file;
+        stringstream placeholder_gf;
+        if (task=="compress")
+            solution_file.open(params.data_path);
+        else
+            placeholder_gf<<mfem_placeholder_gf(header.original_header,header.dof_num);
+        mfem::GridFunction gf(&mesh,task=="compress"?static_cast<istream&>(solution_file):static_cast<istream&>(placeholder_gf));
         mfem::FiniteElementSpace *fes=gf.FESpace();
         const mfem::FiniteElement *fe=fes->GetFE(0);
         header.word_size=sizeof(mfem::real_t);
@@ -150,11 +166,8 @@ namespace mrcz
     void write_data_mfem(param_class<T> &params,const string &field)
     {
         auto &header=params.header;
-        // 用header和占位数据构造GridFunction，只是为了得到和原文件相同的finite element space
-        stringstream placeholder_gf;
-        placeholder_gf<<header.original_header<<'\n';
-        for (uint64_t i=0;i<header.dof_num;i++)
-            placeholder_gf<<"0\n";
+        // 用占位gf构造GridFunction，只是为了得到和原文件相同的finite element space
+        stringstream placeholder_gf(mfem_placeholder_gf(header.original_header,header.dof_num));
         ifstream mesh_file(params.mesh_path);
         mfem::Mesh mesh(mesh_file,1,1);
         mfem::GridFunction gf(&mesh,placeholder_gf);

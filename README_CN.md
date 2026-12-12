@@ -110,7 +110,7 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 | 参数 | 含义 |
 |---|---|
 | `-format nekrs\|mfem\|nektar++` | 输入数据格式 |
-| `-i PATH` | 原始数据文件。压缩时必须给；解压时用来计算误差，MFEM格式解压时也必须给 |
+| `-i PATH` | 原始数据文件。压缩时必须给，解压时用来计算误差 |
 | `-mesh PATH` | 网格文件，使用MFEM格式时必须指定 |
 | `-fields [F1,F2,...]` | 要处理的field，默认处理全部field |
 | `-elements [begin,end)` | 要处理的连续element范围。压缩时默认压缩整个文件。解压时默认解压整个压缩范围，给出的范围必须落在压缩范围内，只解压和这个范围重叠的partition |
