@@ -132,6 +132,14 @@ namespace mrcz
                 if (params.grid_assumption!="GLL" and params.grid_assumption!="chebyshev" and params.grid_assumption!="uniform")
                     throw runtime_error("-grid-assumption必须是GLL、chebyshev或uniform");
             }
+            else if (string(argv[i])=="-mgard-device")
+            {
+                if (i+1>=argc)
+                    throw runtime_error("缺少-mgard-device参数后的后端名称");
+                params.mgard_device=argv[++i];
+                if (params.mgard_device!="serial" and params.mgard_device!="openmp")
+                    throw runtime_error("-mgard-device必须是serial或openmp");
+            }
             else if (string(argv[i])=="-transform")
             {
                 if (i+1>=argc)

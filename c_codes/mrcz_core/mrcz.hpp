@@ -71,6 +71,7 @@ namespace mrcz
     {
         public:
             string grid_assumption="GLL"; // GLL, chebyshev, uniform
+            string mgard_device="serial"; //MGARD用的后端：serial时由MRCZ的线程并行处理各partition，openmp时逐个partition交给MGARD自己的OpenMP线程
             bool if_constant_compression=true;
             bool if_measure_phase_time=false;
 
@@ -276,6 +277,7 @@ namespace mrcz
                 fdwz_sample_interval=other.fdwz_sample_interval;
                 fdwz_min_sample_num=other.fdwz_min_sample_num;
                 grid_assumption=other.grid_assumption;
+                mgard_device=other.mgard_device;
                 transform=other.transform;
                 
                 format=other.format;

@@ -23,7 +23,7 @@ namespace mrcz
         if (SZ_Init(nullptr)!=SZ_SCES)
             throw runtime_error("SZ2初始化失败");
         // SZ2官方threadsafe解压入口仍直接调用共享全局状态的普通API，因此必须串行处理partition
-        decompress_partitions(params,field,params.method=="SZ2-3D-per-element",false,[&](partition_class &partition,const unsigned char *compressed,size_t compressed_size,T *output)
+        decompress_partitions(params,field,params.method=="SZ2-3D-per-element",partition_parallelism::sequential,[&](partition_class &partition,const unsigned char *compressed,size_t compressed_size,T *output)
         {
             sz2_decompress_field(params,partition,params.method,output,compressed,compressed_size);
         });

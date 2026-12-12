@@ -190,19 +190,20 @@ def build_mfem(build_max_cpus,silent_build):
 # 编译并安装MGARD。MGARD需要protobuf和protoc，在Anvil上要先运行module load protobuf/3.11.4。
 # 编译选项：
 #   Release是编译优化；
-#   只开SERIAL后端、关掉OpenMP：MRCZ已经用自己的OpenMP线程并行处理各个partition，每个线程里调用串行的MGARD，MGARD再开线程就会和外层抢核；
+#   同时开SERIAL和OPENMP后端：默认用SERIAL，由MRCZ自己的OpenMP线程同时处理各个partition，每个线程里调用串行的MGARD；
+#     -mgard-device openmp时改用OPENMP，逐个partition交给MGARD，由MGARD自己的OpenMP线程并行；
 #   关掉CUDA、HIP、SYCL：不用GPU，也就不需要这些工具链；
 #   关掉MDR和UNSTRUCTURED：MRCZ用不到这两个功能；
 #   关掉BENCHMARKS、DOCS和BUILD_TESTING：不编基准测试、文档和测试。
-# 除了BUILD_TESTING（MGARD通过CTest默认打开），其余选项都和MGARD的默认值相同，写出来是为了不依赖默认值
+# 除了MGARD_ENABLE_OPENMP和BUILD_TESTING（MGARD通过CTest默认打开），其余选项都和MGARD的默认值相同，写出来是为了不依赖默认值
 def build_mgard(build_max_cpus,silent_build):
     if shutil.which("protoc") is None:
         raise RuntimeError("构建MGARD前需要可用的protobuf和protoc；在Anvil上请先运行module load protobuf/3.11.4")
-    mgard_options=["-DCMAKE_BUILD_TYPE=Release","-DMGARD_ENABLE_SERIAL=ON","-DMGARD_ENABLE_OPENMP=OFF",
+    mgard_options=["-DCMAKE_BUILD_TYPE=Release","-DMGARD_ENABLE_SERIAL=ON","-DMGARD_ENABLE_OPENMP=ON",
                    "-DMGARD_ENABLE_CUDA=OFF","-DMGARD_ENABLE_HIP=OFF","-DMGARD_ENABLE_SYCL=OFF",
                    "-DMGARD_ENABLE_MDR=OFF","-DMGARD_ENABLE_UNSTRUCTURED=OFF","-DMGARD_ENABLE_BENCHMARKS=OFF",
                    "-DMGARD_ENABLE_DOCS=OFF","-DBUILD_TESTING=OFF"]
-    build_dependency("third_party/MGARD","build/mgard_serial","install/mgard_install",mgard_options,build_max_cpus,
+    build_dependency("third_party/MGARD","build/mgard_build","install/mgard_install",mgard_options,build_max_cpus,
                      silent_build)
 
 # 把MRCZ编译到build，不安装。

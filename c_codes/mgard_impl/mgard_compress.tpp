@@ -101,20 +101,21 @@ namespace mrcz
         return grid;
     }
 
-    inline mgard_x::Config make_mgard_config()
+    // MGARD的设置：-mgard-device选择串行后端还是OpenMP后端
+    inline mgard_x::Config make_mgard_config(const string &device)
     {
         mgard_x::Config config;
-        config.dev_type=mgard_x::device_type::SERIAL;
+        config.dev_type=device=="openmp"?mgard_x::device_type::OPENMP:mgard_x::device_type::SERIAL;
         config.auto_pin_host_buffers=false;
         return config;
     }
 
     template<typename T>
-    void mgard_compress_array(const T *data,const mgard_api_grid<T> &grid,T abs_eb,vector<unsigned char> &output)
+    void mgard_compress_array(const T *data,const mgard_api_grid<T> &grid,T abs_eb,const string &device,vector<unsigned char> &output)
     {
         void *compressed_data=nullptr;
         size_t compressed_size=0;
-        auto config=make_mgard_config();
+        auto config=make_mgard_config(device);
         if(grid.force_single_block)
         {
             config.domain_decomposition=mgard_x::domain_decomposition_type::Block;
@@ -140,13 +141,25 @@ namespace mrcz
         free(compressed_data);
     }
 
+    // 串行后端时由MRCZ的线程同时处理各partition，OpenMP后端时逐个partition交给MGARD，由MGARD自己的线程并行。
+    // MGARD的OpenMP后端只有1个线程时会崩溃（double free），这时应该用串行后端
+    template<typename T>
+    partition_parallelism mgard_parallelism(const param_class<T> &params)
+    {
+        if (params.mgard_device!="openmp")
+            return partition_parallelism::partition_threads;
+        if (params.max_cpus<2)
+            throw runtime_error("-mgard-device openmp至少需要2个线程，只有1个线程时请用serial");
+        return partition_parallelism::backend_threads;
+    }
+
     template<typename T>
     void mgard_compress(param_class<T> &params,string field)
     {
         T abs_eb=params.abs_eb[field];
-        compress_partitions(params,field,mgard_is_per_element(params.method),true,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
+        compress_partitions(params,field,mgard_is_per_element(params.method),mgard_parallelism(params),[&](partition_class &partition,const T *data,vector<unsigned char> &output)
         {
-            mgard_compress_array(data,make_mgard_api_grid(params,partition,params.method),abs_eb,output);
+            mgard_compress_array(data,make_mgard_api_grid(params,partition,params.method),abs_eb,params.mgard_device,output);
         });
     }
 }

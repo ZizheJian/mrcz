@@ -33,10 +33,37 @@ namespace mrcz
         printf("\033[91mField= %s, %s bandwidth per cpu= %f MB/s\n\033[0m",field.c_str(),lower_task.c_str(),params.partitions.back().end_index*params.header.element_size*params.header.word_size/(seconds*1024*1024*cpu_num));
     }
 
-    // compress_block(partition,data,output)把从data开始的一段数据压成bitstream写进output：per_element为true时这段是一个element，否则是整个partition。
-    // parallel为false时串行处理partition，用于不能并发调用的后端
+    // 各partition怎样并行：
+    //   partition_threads：用max_cpus个OpenMP线程同时处理不同partition，每个线程里串行调用后端；
+    //   sequential：逐个处理partition，只用一个线程，用于不能并发调用的后端；
+    //   backend_threads：逐个处理partition，由后端自己用max_cpus个OpenMP线程并行
+    enum class partition_parallelism{partition_threads,sequential,backend_threads};
+
+    // 按parallelism处理全部partition，计时并打印吞吐率
+    template<typename T,typename ProcessPartition>
+    void process_partitions(param_class<T> &params,const string &field,const char *task,partition_parallelism parallelism,ProcessPartition process_partition)
+    {
+        double start_time=omp_get_wtime();
+        if (parallelism==partition_parallelism::partition_threads)
+        {
+            #pragma omp parallel for schedule(static) num_threads(params.max_cpus)
+            for (uint64_t partition_id=0;partition_id<params.partitions.size();partition_id++)
+                process_partition(params.partitions[partition_id]);
+        }
+        else
+        {
+            // 后端在调用它的线程里开OpenMP并行区，线程数取这个线程的默认值
+            if (parallelism==partition_parallelism::backend_threads)
+                omp_set_num_threads(params.max_cpus);
+            for (auto &partition:params.partitions)
+                process_partition(partition);
+        }
+        print_baseline_throughput(params,field,task,omp_get_wtime()-start_time,parallelism==partition_parallelism::sequential?1:params.max_cpus);
+    }
+
+    // compress_block(partition,data,output)把从data开始的一段数据压成bitstream写进output：per_element为true时这段是一个element，否则是整个partition
     template<typename T,typename CompressBlock>
-    void compress_partitions(param_class<T> &params,const string &field,bool per_element,bool parallel,CompressBlock compress_block)
+    void compress_partitions(param_class<T> &params,const string &field,bool per_element,partition_parallelism parallelism,CompressBlock compress_block)
     {
         uint64_t element_size=params.header.element_size;
         auto compress_partition=[&](partition_class &partition)
@@ -57,22 +84,12 @@ namespace mrcz
                 partition.compressed_bs.insert(partition.compressed_bs.end(),compressed.begin(),compressed.end());
             }
         };
-        double start_time=omp_get_wtime();
-        if (parallel)
-        {
-            #pragma omp parallel for schedule(static) num_threads(params.max_cpus)
-            for (uint64_t partition_id=0;partition_id<params.partitions.size();partition_id++)
-                compress_partition(params.partitions[partition_id]);
-        }
-        else
-            for (auto &partition:params.partitions)
-                compress_partition(partition);
-        print_baseline_throughput(params,field,"Compression",omp_get_wtime()-start_time,parallel?params.max_cpus:1);
+        process_partitions(params,field,"Compression",parallelism,compress_partition);
     }
 
     // decompress_block(partition,compressed,compressed_size,output)把一段bitstream解压到output，per_element为true时一段对应一个element
     template<typename T,typename DecompressBlock>
-    void decompress_partitions(param_class<T> &params,const string &field,bool per_element,bool parallel,DecompressBlock decompress_block)
+    void decompress_partitions(param_class<T> &params,const string &field,bool per_element,partition_parallelism parallelism,DecompressBlock decompress_block)
     {
         uint64_t element_size=params.header.element_size;
         params.decompressed_data.resize(params.partitions.back().end_index*element_size); // 只解压一部分partition时，输出只包含这些partition
@@ -99,16 +116,6 @@ namespace mrcz
             if (offset!=bitstream.size())
                 throw runtime_error(params.method+"逐element bitstream包含多余数据");
         };
-        double start_time=omp_get_wtime();
-        if (parallel)
-        {
-            #pragma omp parallel for schedule(static) num_threads(params.max_cpus)
-            for (uint64_t partition_id=0;partition_id<params.partitions.size();partition_id++)
-                decompress_partition(params.partitions[partition_id]);
-        }
-        else
-            for (auto &partition:params.partitions)
-                decompress_partition(partition);
-        print_baseline_throughput(params,field,"Decompression",omp_get_wtime()-start_time,parallel?params.max_cpus:1);
+        process_partitions(params,field,"Decompression",parallelism,decompress_partition);
     }
 }

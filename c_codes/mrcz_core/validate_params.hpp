@@ -42,5 +42,7 @@ namespace mrcz
             throw runtime_error("FDWZ只支持-grid-assumption GLL");
         if (params.method=="FDWZ" and (params.fdwz_huffman_tree_num!=0 or params.fdwz_decision_huffman_tree_num!=0 or !params.if_max_huffman_tree or !params.fdwz_use_gll_weights or !params.fdwz_use_gll_order or params.if_analyze_fdwz_tree_distributions or params.if_analyze_fdwz_prediction_locality))
             throw runtime_error("FDWZ使用固定配置，-fdwz-*、-max-huffman-tree和-analyze-fdwz-*选项需要使用FDWZ-ablation");
+        if (params.mgard_device!="serial" and params.method.rfind("MGARD-",0)!=0)
+            throw runtime_error("-mgard-device只用于MGARD");
     }
 }

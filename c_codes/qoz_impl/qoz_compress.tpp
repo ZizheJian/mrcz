@@ -35,7 +35,7 @@ namespace mrcz
     void qoz_compress(param_class<T> &params,string field)
     {
         T abs_eb=params.abs_eb[field];
-        compress_partitions(params,field,params.method=="QoZ-3D-per-element",true,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
+        compress_partitions(params,field,params.method=="QoZ-3D-per-element",partition_parallelism::partition_threads,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
         {
             qoz_compress_nd(data,make_qoz_api_dims(params,partition,params.method),abs_eb,output);
         });

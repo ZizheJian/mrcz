@@ -78,9 +78,9 @@ cmake -S third_party/mfem -B build/mfem_build -DCMAKE_INSTALL_PREFIX="$PWD/insta
 cmake --build build/mfem_build --parallel 8
 cmake --install build/mfem_build
 
-cmake -S third_party/MGARD -B build/mgard_serial -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/install/mgard_install" -DMGARD_ENABLE_SERIAL=ON -DMGARD_ENABLE_OPENMP=OFF -DMGARD_ENABLE_CUDA=OFF -DMGARD_ENABLE_HIP=OFF -DMGARD_ENABLE_SYCL=OFF -DMGARD_ENABLE_MDR=OFF -DMGARD_ENABLE_UNSTRUCTURED=OFF -DMGARD_ENABLE_BENCHMARKS=OFF -DMGARD_ENABLE_DOCS=OFF -DBUILD_TESTING=OFF
-cmake --build build/mgard_serial --parallel 8
-cmake --install build/mgard_serial
+cmake -S third_party/MGARD -B build/mgard_build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/install/mgard_install" -DMGARD_ENABLE_SERIAL=ON -DMGARD_ENABLE_OPENMP=ON -DMGARD_ENABLE_CUDA=OFF -DMGARD_ENABLE_HIP=OFF -DMGARD_ENABLE_SYCL=OFF -DMGARD_ENABLE_MDR=OFF -DMGARD_ENABLE_UNSTRUCTURED=OFF -DMGARD_ENABLE_BENCHMARKS=OFF -DMGARD_ENABLE_DOCS=OFF -DBUILD_TESTING=OFF
+cmake --build build/mgard_build --parallel 8
+cmake --install build/mgard_build
 
 cmake -S c_codes -B build -DCMAKE_INSTALL_PREFIX="$PWD/install"
 cmake --build build --parallel 8
@@ -121,6 +121,7 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 | `-z PREFIX` | 各field的压缩结果和元数据文件的路径前缀，默认是`-i`给出的路径 |
 | `-o PATH` | 只用于解压：解压文件的路径，默认是`<前缀>.<方法>.bin` |
 | `-compute-precision auto\|double` | 只用于压缩：计算用的精度。默认的`auto`按数据本身的精度计算；`double`时float数据也转成double计算 |
+| `-mgard-device serial\|openmp` | 只用于MGARD：默认的`serial`由MRCZ自己的线程同时处理各个partition，每个线程里调用MGARD的串行后端；`openmp`逐个处理partition，由MGARD的OpenMP后端使用这些线程，至少需要2个线程 |
 | `-reconstructed-output PATH` | 解压时输出重建场 |
 
 `MRCZ`和`FDWZ`使用固定配置。`-transform`、`-fdwz-huffman-tree-num`、`-analyze-fdwz-tree-distributions`等调参和分析选项只对`MRCZ-ablation`和`FDWZ-ablation`有效，完整列表见`c_codes/mrcz_core/parse_compress_args.hpp`。把这些选项传给`MRCZ`或`FDWZ`会报错。

@@ -66,7 +66,7 @@ namespace mrcz
             printf("Marin: 文件中没有节点坐标，按Jacobian为常数处理\n");
         T epsilon=params.abs_eb[field];
         vector<uint64_t> zero_num_by_partition(partitions.size(),0);
-        compress_partitions(params,field,false,true,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
+        compress_partitions(params,field,false,partition_parallelism::partition_threads,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
         {
             vector<T> coefficients(element_size),temp(element_size);
             vector<uint32_t> order;

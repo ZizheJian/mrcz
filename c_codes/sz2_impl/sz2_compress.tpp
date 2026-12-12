@@ -51,7 +51,7 @@ namespace mrcz
         if (SZ_Init(nullptr)!=SZ_SCES)
             throw runtime_error("SZ2初始化失败");
         // SZ2官方API在一次进程内共享全局状态，并发压缩多个partition会产生损坏的bitstream，所以串行处理partition
-        compress_partitions(params,field,params.method=="SZ2-3D-per-element",false,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
+        compress_partitions(params,field,params.method=="SZ2-3D-per-element",partition_parallelism::sequential,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
         {
             output=sz2_compress_field(params,partition,params.method,data,abs_eb);
         });

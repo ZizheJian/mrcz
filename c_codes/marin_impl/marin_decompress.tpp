@@ -10,7 +10,7 @@ namespace mrcz
         auto &header=params.header;
         uint32_t element_size=header.element_size;
         auto transform=make_marin_transform(params);
-        decompress_partitions(params,field,false,true,[&](partition_class &partition,const unsigned char *compressed,size_t compressed_size,T *output)
+        decompress_partitions(params,field,false,partition_parallelism::partition_threads,[&](partition_class &partition,const unsigned char *compressed,size_t compressed_size,T *output)
         {
             vector<T> coefficients(element_size),temp(element_size);
             marin_dlt_truncation::bit_reader reader(compressed,compressed_size);

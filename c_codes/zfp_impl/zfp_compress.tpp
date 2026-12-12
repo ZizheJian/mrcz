@@ -50,7 +50,7 @@ namespace mrcz
     void zfp_compress(param_class<T> &params,string field)
     {
         T abs_eb=params.abs_eb[field];
-        compress_partitions(params,field,params.method=="ZFP-3D-per-element",true,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
+        compress_partitions(params,field,params.method=="ZFP-3D-per-element",partition_parallelism::partition_threads,[&](partition_class &partition,const T *data,vector<unsigned char> &output)
         {
             output=zfp_compress_field(params,partition,params.method,const_cast<T*>(data),abs_eb);
         });

@@ -23,7 +23,7 @@ namespace mrcz
     void zfp_decompress(param_class<T> &params,string field)
     {
         T abs_eb=params.abs_eb[field];
-        decompress_partitions(params,field,params.method=="ZFP-3D-per-element",true,[&](partition_class &partition,const unsigned char *compressed,size_t compressed_size,T *output)
+        decompress_partitions(params,field,params.method=="ZFP-3D-per-element",partition_parallelism::partition_threads,[&](partition_class &partition,const unsigned char *compressed,size_t compressed_size,T *output)
         {
             zfp_decompress_field(params,partition,params.method,output,abs_eb,compressed,compressed_size);
         });
