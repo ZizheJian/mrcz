@@ -19,7 +19,7 @@
         "tiled-coefficient-transpose":false,
         "compute-precision":"auto"
       },
-      "csv_path":"results/mrcz_reordering/rd/element_major"
+      "csv_dir":"results/mrcz_reordering/rd/element_major"
     },
     {
       "name":"pb0_mrcz_reordering_rd_mode_major",
@@ -39,7 +39,7 @@
         "tiled-coefficient-transpose":true,
         "compute-precision":"auto"
       },
-      "csv_path":"results/mrcz_reordering/rd/mode_major"
+      "csv_dir":"results/mrcz_reordering/rd/mode_major"
     },
     {
       "name":"pb0_mrcz_reordering_throughput_element_major",
@@ -60,7 +60,7 @@
         "tiled-coefficient-transpose":false,
         "compute-precision":"auto"
       },
-      "csv_path":"results/mrcz_reordering/throughput/element_major"
+      "csv_dir":"results/mrcz_reordering/throughput/element_major"
     },
     {
       "name":"pb0_mrcz_reordering_throughput_direct_transpose",
@@ -81,7 +81,7 @@
         "tiled-coefficient-transpose":false,
         "compute-precision":"auto"
       },
-      "csv_path":"results/mrcz_reordering/throughput/direct_transpose"
+      "csv_dir":"results/mrcz_reordering/throughput/direct_transpose"
     },
     {
       "name":"pb0_mrcz_reordering_throughput_tiled_transpose",
@@ -102,7 +102,7 @@
         "tiled-coefficient-transpose":true,
         "compute-precision":"auto"
       },
-      "csv_path":"results/mrcz_reordering/throughput/tiled_transpose"
+      "csv_dir":"results/mrcz_reordering/throughput/tiled_transpose"
     }
   ]
 }

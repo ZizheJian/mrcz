@@ -103,6 +103,8 @@ namespace mrcz
             string compute_precision="auto"; //auto、float或double；double输入不会降为float
             string method;
             string reconstructed_output_path;
+            string compressed_prefix; //压缩文件、header、element map和element范围的路径前缀，由-z给出，没给时用data_path
+            string decompressed_path; //解压文件的路径，由-o给出，没给时写到<前缀>.<方法>.bin
             bool all_fields_to_process=false;
             vector<string> all_fields_in_file;
             vector<string> fields_to_process;
@@ -288,6 +290,8 @@ namespace mrcz
                     rel_eb[pair.first]=pair.second;
                 method=other.method;
                 reconstructed_output_path=other.reconstructed_output_path;
+                compressed_prefix=other.compressed_prefix;
+                decompressed_path=other.decompressed_path;
                 all_fields_to_process=other.all_fields_to_process;
                 all_fields_in_file=other.all_fields_in_file;
                 fields_to_process=other.fields_to_process;

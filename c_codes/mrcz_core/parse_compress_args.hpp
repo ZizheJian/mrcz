@@ -94,6 +94,18 @@ namespace mrcz
                     throw runtime_error("缺少-method参数后的压缩方法");
                 params.method=argv[++i];
             }
+            else if (string(argv[i])=="-z")
+            {
+                if (i+1>=argc)
+                    throw runtime_error("缺少-z参数后的压缩文件路径前缀");
+                params.compressed_prefix=argv[++i];
+            }
+            else if (string(argv[i])=="-o")
+            {
+                if (i+1>=argc)
+                    throw runtime_error("缺少-o参数后的解压文件路径");
+                params.decompressed_path=argv[++i];
+            }
             else if (string(argv[i])=="-reconstructed-output")
             {
                 if (i+1>=argc)

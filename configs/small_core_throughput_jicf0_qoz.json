@@ -12,7 +12,7 @@
       "max_cpus_list":[16],
       "partition_num":128,
       "extra_parameters":{"compute-precision":"auto","constant-compression":false},
-      "csv_path":"results/small_core_throughput/jicf0"
+      "csv_dir":"results/small_core_throughput/jicf0"
     }
   ]
 }

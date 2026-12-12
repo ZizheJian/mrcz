@@ -12,7 +12,7 @@
       "max_cpus_list":[64],
       "partition_num":64,
       "extra_parameters":{"fdwz-huffman-tree-num":1,"fdwz-decision-huffman-tree-num":5},
-      "csv_path":"results/RD/pb0_fdwz_tree_count/tree1"
+      "csv_dir":"results/RD/pb0_fdwz_tree_count/tree1"
     },
     {
       "name":"pb0_fdwz_2tree",
@@ -25,7 +25,7 @@
       "max_cpus_list":[64],
       "partition_num":64,
       "extra_parameters":{"fdwz-huffman-tree-num":2,"fdwz-decision-huffman-tree-num":5},
-      "csv_path":"results/RD/pb0_fdwz_tree_count/tree2"
+      "csv_dir":"results/RD/pb0_fdwz_tree_count/tree2"
     },
     {
       "name":"pb0_fdwz_3tree",
@@ -38,7 +38,7 @@
       "max_cpus_list":[64],
       "partition_num":64,
       "extra_parameters":{"fdwz-huffman-tree-num":3,"fdwz-decision-huffman-tree-num":5},
-      "csv_path":"results/RD/pb0_fdwz_tree_count/tree3"
+      "csv_dir":"results/RD/pb0_fdwz_tree_count/tree3"
     },
     {
       "name":"pb0_fdwz_4tree",
@@ -51,7 +51,7 @@
       "max_cpus_list":[64],
       "partition_num":64,
       "extra_parameters":{"fdwz-huffman-tree-num":4,"fdwz-decision-huffman-tree-num":5},
-      "csv_path":"results/RD/pb0_fdwz_tree_count/tree4"
+      "csv_dir":"results/RD/pb0_fdwz_tree_count/tree4"
     },
     {
       "name":"pb0_fdwz_5tree",
@@ -64,7 +64,7 @@
       "max_cpus_list":[64],
       "partition_num":64,
       "extra_parameters":{"fdwz-huffman-tree-num":5,"fdwz-decision-huffman-tree-num":5},
-      "csv_path":"results/RD/pb0_fdwz_tree_count/tree5"
+      "csv_dir":"results/RD/pb0_fdwz_tree_count/tree5"
     }
   ]
 }

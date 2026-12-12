@@ -12,7 +12,7 @@
       "max_cpus_list":[16],
       "partition_num":64,
       "extra_parameters":{"reconstructed-output":"/anvil/projects/x-cis240192/x-zjian1-in-cis240192/mrcz-visualization/cr33/pb0_T_MRCZ.raw"},
-      "csv_path":"results/visualization/cr33_reconstruction"
+      "csv_dir":"results/visualization/cr33_reconstruction"
     },
     {
       "name":"visualization_T_cr33_fdwz_reconstruct",
@@ -25,7 +25,7 @@
       "max_cpus_list":[16],
       "partition_num":64,
       "extra_parameters":{"reconstructed-output":"/anvil/projects/x-cis240192/x-zjian1-in-cis240192/mrcz-visualization/cr33/pb0_T_FDWZ.raw"},
-      "csv_path":"results/visualization/cr33_reconstruction"
+      "csv_dir":"results/visualization/cr33_reconstruction"
     },
     {
       "name":"visualization_T_cr33_sz3_reconstruct",
@@ -38,7 +38,7 @@
       "max_cpus_list":[16],
       "partition_num":64,
       "extra_parameters":{"reconstructed-output":"/anvil/projects/x-cis240192/x-zjian1-in-cis240192/mrcz-visualization/cr33/pb0_T_SZ3-4D.raw"},
-      "csv_path":"results/visualization/cr33_reconstruction"
+      "csv_dir":"results/visualization/cr33_reconstruction"
     },
     {
       "name":"visualization_T_cr33_sz2_reconstruct",
@@ -51,7 +51,7 @@
       "max_cpus_list":[1],
       "partition_num":64,
       "extra_parameters":{"reconstructed-output":"/anvil/projects/x-cis240192/x-zjian1-in-cis240192/mrcz-visualization/cr33/pb0_T_SZ2-3D-fused.raw"},
-      "csv_path":"results/visualization/cr33_reconstruction"
+      "csv_dir":"results/visualization/cr33_reconstruction"
     },
     {
       "name":"visualization_T_cr33_qoz_reconstruct",
@@ -64,7 +64,7 @@
       "max_cpus_list":[16],
       "partition_num":64,
       "extra_parameters":{"reconstructed-output":"/anvil/projects/x-cis240192/x-zjian1-in-cis240192/mrcz-visualization/cr33/pb0_T_QoZ-4D.raw"},
-      "csv_path":"results/visualization/cr33_reconstruction"
+      "csv_dir":"results/visualization/cr33_reconstruction"
     },
     {
       "name":"visualization_T_cr33_zfp_reconstruct",
@@ -77,7 +77,7 @@
       "max_cpus_list":[16],
       "partition_num":64,
       "extra_parameters":{"reconstructed-output":"/anvil/projects/x-cis240192/x-zjian1-in-cis240192/mrcz-visualization/cr33/pb0_T_ZFP-3D-fused.raw"},
-      "csv_path":"results/visualization/cr33_reconstruction"
+      "csv_dir":"results/visualization/cr33_reconstruction"
     },
     {
       "name":"visualization_T_cr33_sperr_reconstruct",
@@ -90,7 +90,7 @@
       "max_cpus_list":[16],
       "partition_num":64,
       "extra_parameters":{"reconstructed-output":"/anvil/projects/x-cis240192/x-zjian1-in-cis240192/mrcz-visualization/cr33/pb0_T_SPERR-2D.raw"},
-      "csv_path":"results/visualization/cr33_reconstruction"
+      "csv_dir":"results/visualization/cr33_reconstruction"
     }
   ]
 }

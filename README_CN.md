@@ -105,12 +105,12 @@ install/bin/mrcz_compress -format nekrs -i third_party/pySEMTools/examples/data/
 install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/data/mixlay0.f00001 -fields '[UX,P]' -M REL 1e-4 -method FDWZ -max-cpus 8
 ```
 
-每个field的压缩结果写入`<输入文件>_<field>.<方法>`，同时生成元数据文件`<输入文件>_header.mrcz`和`<输入文件>_element_map.mrcz`。给了`-elements`时，压缩程序还把压缩的element范围记在`<输入文件>_element_range.mrcz`里。解压程序输出压缩比、比特率、最大误差和PSNR，并把解压的field和element写入与输入格式相同的`<输入文件>.<方法>.bin`。NekRS格式中，矢量field里没有解压的分量，以及排在所选标量之前但没有解压的标量都写成0，所以任意选择field都能得到合法的文件。MFEM的GridFunction必须覆盖全部element，只解压部分element时不生成这个文件。两个程序接受相同的参数：
+每个field的压缩结果写入`<前缀>_<field>.<方法>`，同时生成元数据文件`<前缀>_header.mrcz`和`<前缀>_element_map.mrcz`。给了`-elements`时，压缩程序还把压缩的element范围记在`<前缀>_element_range.mrcz`里。前缀由`-z`给出，默认是输入文件的路径，所以这些文件默认写在输入文件旁边。同时处理同一个输入的几个作业各用一个前缀。解压程序按同一个前缀找到这些文件，和`-i`给出的原始数据比较，输出压缩比、比特率、最大误差和PSNR。同时把解压的field和element写入一个与输入格式相同的解压文件，路径由`-o`给出，默认是`<前缀>.<方法>.bin`。NekRS格式中，矢量field里没有解压的分量，以及排在所选标量之前但没有解压的标量都写成0，所以任意选择field都能得到合法的文件。MFEM的GridFunction必须覆盖全部element，只解压部分element时不生成这个文件。两个程序接受相同的参数：
 
 | 参数 | 含义 |
 |---|---|
 | `-format nekrs\|mfem\|nektar++` | 输入数据格式 |
-| `-i PATH` | 输入数据文件 |
+| `-i PATH` | 原始数据文件。压缩时必须给；解压时用来计算误差，MFEM格式解压时也必须给 |
 | `-mesh PATH` | 网格文件，使用MFEM格式时必须指定 |
 | `-fields [F1,F2,...]` | 要处理的field，默认处理全部field |
 | `-elements [begin,end)` | 要处理的连续element范围。压缩时默认压缩整个文件。解压时默认解压整个压缩范围，给出的范围必须落在压缩范围内，只解压和这个范围重叠的partition |
@@ -118,6 +118,8 @@ install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/dat
 | `-method NAME` | `FDWZ`、`MRCZ`、`Marin`，或带布局的baseline，例如`SZ3-4D`、`ZFP-3D-fused` |
 | `-max-cpus N` | OpenMP线程数 |
 | `-partition-num N` | 独立压缩的partition数量 |
+| `-z PREFIX` | 各field的压缩结果和元数据文件的路径前缀，默认是`-i`给出的路径 |
+| `-o PATH` | 只用于解压：解压文件的路径，默认是`<前缀>.<方法>.bin` |
 | `-reconstructed-output PATH` | 解压时输出重建场 |
 
 `MRCZ`和`FDWZ`使用固定配置。`-transform`、`-fdwz-huffman-tree-num`、`-analyze-fdwz-tree-distributions`等调参和分析选项只对`MRCZ-ablation`和`FDWZ-ablation`有效，完整列表见`c_codes/mrcz_core/parse_compress_args.hpp`。把这些选项传给`MRCZ`或`FDWZ`会报错。

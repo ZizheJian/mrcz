@@ -11,8 +11,6 @@ namespace mrcz
     void validate_common_params(param_class<T> &params)
     {
         check_format_supported(params.format);
-        if (params.data_path.empty())
-            throw runtime_error("必须指定数据路径");
         if (params.format=="mfem" and params.mesh_path.empty())
             throw runtime_error("使用mfem格式时必须指定网格文件路径");
         if (params.eb_mode!="ABS" and params.eb_mode!="REL")

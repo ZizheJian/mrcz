@@ -32,7 +32,7 @@ namespace mrcz
             compress_field(params,field);
 
         double compressed_bytes=0;
-        string compressed_path=params.data_path+"_"+field+"."+params.method;
+        string compressed_path=compressed_path_prefix(params)+"_"+field+"."+params.method;
         ofstream compressed_file(compressed_path,ios::binary);
         if (!compressed_file)
             throw runtime_error("无法创建压缩文件: "+compressed_path);
@@ -127,6 +127,9 @@ namespace mrcz
     void compress_file(param_class<T> &params,CompressField compress_field)
     {
         validate_common_params(params);
+        if (params.data_path.empty())
+            throw runtime_error("压缩时必须用-i给出原始文件");
+        create_parent_directory(compressed_path_prefix(params));
         params.all_fields_to_process=params.fields_to_process.empty();
         read_header(params,"compress");
         validate_fields_in_file(params);

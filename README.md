@@ -105,12 +105,12 @@ install/bin/mrcz_compress -format nekrs -i third_party/pySEMTools/examples/data/
 install/bin/mrcz_decompress -format nekrs -i third_party/pySEMTools/examples/data/mixlay0.f00001 -fields '[UX,P]' -M REL 1e-4 -method FDWZ -max-cpus 8
 ```
 
-Each compressed field is written to `<input>_<field>.<method>`, together with the metadata files `<input>_header.mrcz` and `<input>_element_map.mrcz`. When `-elements` is given, the compressor also records the compressed range in `<input>_element_range.mrcz`. The decompressor reports the compression ratio, bit rate, maximum error, and PSNR. It also writes `<input>.<method>.bin`, a file in the same format as the input that contains the decompressed fields and elements. For NekRS, the components of a vector field or the passive scalars before a selected scalar that were not decompressed are filled with zeros, so any selection gives a valid file. An MFEM GridFunction must cover all elements, so no file is written when only part of the elements is decompressed. Both tools accept the same options:
+Each compressed field is written to `<prefix>_<field>.<method>`, together with the metadata files `<prefix>_header.mrcz` and `<prefix>_element_map.mrcz`. When `-elements` is given, the compressor also records the compressed range in `<prefix>_element_range.mrcz`. The prefix is given by `-z` and defaults to the input path, so by default these files are written next to the input. Jobs that process the same input at the same time each use their own prefix. The decompressor finds these files from the same prefix and reports the compression ratio, bit rate, maximum error, and PSNR, comparing with the original data given by `-i`. It also writes the decompressed file, which has the same format as the input and contains the decompressed fields and elements, to the path given by `-o`, by default `<prefix>.<method>.bin`. For NekRS, the components of a vector field or the passive scalars before a selected scalar that were not decompressed are filled with zeros, so any selection gives a valid file. An MFEM GridFunction must cover all elements, so no file is written when only part of the elements is decompressed. Both tools accept the same options:
 
 | Option | Meaning |
 |---|---|
 | `-format nekrs\|mfem\|nektar++` | Input format |
-| `-i PATH` | Input data file |
+| `-i PATH` | Original data file. The compressor requires it; the decompressor uses it to compute the errors, and also needs it for MFEM |
 | `-mesh PATH` | Mesh file, required for MFEM |
 | `-fields [F1,F2,...]` | Fields to process. All fields are processed by default |
 | `-elements [begin,end)` | Contiguous element range to process. The compressor compresses the whole file by default. The decompressor decompresses the whole compressed range by default, a given range must lie inside it, and only the partitions that overlap the range are decompressed |
@@ -118,6 +118,8 @@ Each compressed field is written to `<input>_<field>.<method>`, together with th
 | `-method NAME` | `FDWZ`, `MRCZ`, `Marin`, or a baseline with its layout, such as `SZ3-4D` or `ZFP-3D-fused` |
 | `-max-cpus N` | Number of OpenMP threads |
 | `-partition-num N` | Number of independently compressed partitions |
+| `-z PREFIX` | Path prefix of the compressed fields and the metadata files; the default is the path given by `-i` |
+| `-o PATH` | Decompressor only: path of the decompressed file; the default is `<prefix>.<method>.bin` |
 | `-reconstructed-output PATH` | Writes the reconstructed field during decompression |
 
 `MRCZ` and `FDWZ` use fixed configurations. Tuning and analysis options, such as `-transform`, `-fdwz-huffman-tree-num`, and `-analyze-fdwz-tree-distributions`, apply only to `MRCZ-ablation` and `FDWZ-ablation` and are listed in `c_codes/mrcz_core/parse_compress_args.hpp`. Passing them with `MRCZ` or `FDWZ` is an error.

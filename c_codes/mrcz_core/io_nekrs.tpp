@@ -260,13 +260,13 @@ namespace mrcz
         string element_map(element_map_size,0);
         if (task=="compress")
         {
-            ofstream header_file(params.data_path+"_header.mrcz",ios::binary);
+            ofstream header_file(compressed_path_prefix(params)+"_header.mrcz",ios::binary);
             header_file.write(&header.original_header[0],header.original_header.size());
             header_file.put(header.nekrs_has_tail?1:0);
             ifstream data_file(params.data_path,ios::binary);
             data_file.seekg(136,ios::beg);
             data_file.read(&element_map[0],element_map_size);
-            ofstream element_map_file(params.data_path+"_element_map.mrcz",ios::binary);
+            ofstream element_map_file(compressed_path_prefix(params)+"_element_map.mrcz",ios::binary);
             element_map_file.write(&element_map[0],element_map_size);
         }
         else if (writes_decompressed_file(params))
@@ -279,7 +279,7 @@ namespace mrcz
             if (layout.variables!=header.variables or params.element_num_to_process!=header.file_element_num)
                 output_header=rewrite_nekrs_header(header.original_header,params.element_num_to_process,layout.variables);
             decompressed_file.write(output_header.data(),output_header.size());
-            ifstream element_map_file(params.data_path+"_element_map.mrcz",ios::binary);
+            ifstream element_map_file(compressed_path_prefix(params)+"_element_map.mrcz",ios::binary);
             element_map_file.seekg(params.element_begin_index*4);
             element_map.resize(params.element_num_to_process*4);
             element_map_file.read(&element_map[0],element_map.size());

@@ -11,7 +11,7 @@
       "method_list":["MRCZ"],
       "max_cpus_list":[64],
       "partition_num":64,
-      "csv_path":"results/visualization/tuning_T_cr33"
+      "csv_dir":"results/visualization/tuning_T_cr33"
     },
     {
       "name":"visualization_T_cr33_fdwz",
@@ -23,7 +23,7 @@
       "method_list":["FDWZ"],
       "max_cpus_list":[64],
       "partition_num":64,
-      "csv_path":"results/visualization/tuning_T_cr33"
+      "csv_dir":"results/visualization/tuning_T_cr33"
     },
     {
       "name":"visualization_T_cr33_sz3",
@@ -35,7 +35,7 @@
       "method_list":["SZ3-4D"],
       "max_cpus_list":[64],
       "partition_num":64,
-      "csv_path":"results/visualization/tuning_T_cr33"
+      "csv_dir":"results/visualization/tuning_T_cr33"
     },
     {
       "name":"visualization_T_cr33_sz2",
@@ -47,7 +47,7 @@
       "method_list":["SZ2-3D-fused"],
       "max_cpus_list":[1],
       "partition_num":64,
-      "csv_path":"results/visualization/tuning_T_cr33"
+      "csv_dir":"results/visualization/tuning_T_cr33"
     },
     {
       "name":"visualization_T_cr33_qoz",
@@ -59,7 +59,7 @@
       "method_list":["QoZ-4D"],
       "max_cpus_list":[64],
       "partition_num":64,
-      "csv_path":"results/visualization/tuning_T_cr33"
+      "csv_dir":"results/visualization/tuning_T_cr33"
     },
     {
       "name":"visualization_T_cr33_sperr",
@@ -71,7 +71,7 @@
       "method_list":["SPERR-2D"],
       "max_cpus_list":[64],
       "partition_num":64,
-      "csv_path":"results/visualization/tuning_T_cr33"
+      "csv_dir":"results/visualization/tuning_T_cr33"
     }
   ]
 }

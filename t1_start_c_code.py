@@ -16,13 +16,15 @@ def remove_file_if_exists(path):
     if os.path.isfile(path):
         os.remove(path)
 
-def cleanup_test_outputs(data_path,method,fields):
+# 删掉一次测试的压缩文件、元数据文件和默认位置的解压文件。compressed_prefix就是传给程序的-z，没写时是数据文件本身的路径。
+# 写了decompressed_path时，解压文件在那里，是要留下来的结果，不删
+def cleanup_test_outputs(compressed_prefix,method,fields):
     for field in fields:
-        remove_file_if_exists(f"{data_path}_{field}.{method}")
-    remove_file_if_exists(f"{data_path}_header.mrcz")
-    remove_file_if_exists(f"{data_path}_element_map.mrcz")
-    remove_file_if_exists(f"{data_path}_element_range.mrcz")
-    remove_file_if_exists(f"{data_path}.{method}.bin")
+        remove_file_if_exists(f"{compressed_prefix}_{field}.{method}")
+    remove_file_if_exists(f"{compressed_prefix}_header.mrcz")
+    remove_file_if_exists(f"{compressed_prefix}_element_map.mrcz")
+    remove_file_if_exists(f"{compressed_prefix}_element_range.mrcz")
+    remove_file_if_exists(f"{compressed_prefix}.{method}.bin")
 
 def remove_ansi_color(text):
     return text.replace("\033[91m","").replace("\033[0m","")
@@ -127,12 +129,15 @@ def extra_parameter_arguments(extra_parameters):
         arguments+=["-"+name,str(value).lower() if isinstance(value,bool) else value]
     return arguments
 
+# compressed_prefix：压缩文件、header、element map和element范围的路径前缀，作为-z传给两个程序，没写时是数据文件本身的路径。
+# 同时处理同一个数据文件的几个作业各用一个前缀，中间文件才不会互相覆盖
+# decompressed_path：解压文件的路径，作为-o传给解压程序；没写时写到<compressed_prefix>.<方法>.bin
 # prediction_locality_csv_path：写了时把三种预测方式的比较写到这个CSV，见parse_fdwz_prediction_locality。
 # 需要用FDWZ-ablation，并在extra_parameters里打开analyze-fdwz-prediction-locality，否则程序不打印这些结果，写CSV时会报错
 required_task_keys=("name","data_path","format","field_list","eb_mode","eb_list","method_list","max_cpus_list")
-optional_task_keys=("mesh_path","partition_num","elements","extra_parameters","csv_path","prediction_locality_csv_path",
-                    "compression_only","trials","cleanup_after_each_test")
-path_task_keys=("data_path","mesh_path","csv_path","prediction_locality_csv_path")
+optional_task_keys=("mesh_path","partition_num","elements","extra_parameters","csv_dir","compressed_prefix",
+                    "decompressed_path","prediction_locality_csv_path","compression_only","trials","cleanup_after_each_test")
+path_task_keys=("data_path","mesh_path","csv_dir","compressed_prefix","decompressed_path","prediction_locality_csv_path")
 
 # 读取config，检查参数，把相对路径换成项目内的绝对路径。
 # 返回ExperimentConfig：
@@ -230,28 +235,32 @@ def run_experiment(tasks,install_dir):
     for path in (compress_path,decompress_path):
         if not os.path.isfile(path):
             raise FileNotFoundError(f"找不到{path}，请先编译并安装到这个目录")
-    for config in tasks:
-        task_name=config["name"]
-        cleanup_after_each_test=config.get("cleanup_after_each_test",False)
-        format=config["format"]
-        data_path=config["data_path"]
-        mesh_path=config.get("mesh_path")
-        fields=config["field_list"]
-        eb_mode=config["eb_mode"]
-        eb_list=config["eb_list"]
-        method_list=config["method_list"]
-        max_cpus_list=config["max_cpus_list"]
-        partition_num=config.get("partition_num")
-        elements=config.get("elements")
-        extra_parameters=config.get("extra_parameters") or {}
-        csv_path=config.get("csv_path")
-        prediction_locality_csv_path=config.get("prediction_locality_csv_path")
-        compression_only=config.get("compression_only",False)
-        trials=config.get("trials",1)
+    for task in tasks:
+        task_name=task["name"]
+        cleanup_after_each_test=task.get("cleanup_after_each_test",False)
+        format=task["format"]
+        data_path=task["data_path"]
+        mesh_path=task.get("mesh_path")
+        fields=task["field_list"]
+        eb_mode=task["eb_mode"]
+        eb_list=task["eb_list"]
+        method_list=task["method_list"]
+        max_cpus_list=task["max_cpus_list"]
+        partition_num=task.get("partition_num")
+        elements=task.get("elements")
+        extra_parameters=task.get("extra_parameters") or {}
+        csv_dir=task.get("csv_dir")
+        compressed_prefix=task.get("compressed_prefix",data_path)
+        decompressed_path=task.get("decompressed_path")
+        prediction_locality_csv_path=task.get("prediction_locality_csv_path")
+        compression_only=task.get("compression_only",False)
+        trials=task.get("trials",1)
+        # 每个field的结果写到<前缀>_<field>.csv，吞吐量写到<前缀>_<field>_throughput.csv。
+        # 前缀是csv_dir下以数据文件名命名的路径；没写csv_dir时就是数据文件本身的路径，CSV写在原始数据旁边
         csv_file_prefix=data_path
-        if csv_path is not None:
-            os.makedirs(csv_path,exist_ok=True)
-            csv_file_prefix=os.path.join(csv_path,os.path.basename(data_path))
+        if csv_dir is not None:
+            os.makedirs(csv_dir,exist_ok=True)
+            csv_file_prefix=os.path.join(csv_dir,os.path.basename(data_path))
 
         for method in method_list:
             for eb in eb_list:
@@ -267,6 +276,8 @@ def run_experiment(tasks,install_dir):
                         if elements is not None:
                             arguments+=["-elements",elements]
                         arguments+=["-fields","["+",".join(fields)+"]"]
+                        if "compressed_prefix" in task:
+                            arguments+=["-z",compressed_prefix]
                         arguments+=extra_parameter_arguments(extra_parameters)
                         compression_output=run_command([compress_path]+arguments)
                         constant_fields={field for field in fields if f"Field {field} is compressed as constant:" in compression_output}
@@ -275,9 +286,9 @@ def run_experiment(tasks,install_dir):
                             write_fdwz_prediction_locality(prediction_locality_csv_path,compression_output,fields[0],partition_num,eb)
                         if compression_only:
                             if cleanup_after_each_test:
-                                cleanup_test_outputs(data_path,method,fields)
+                                cleanup_test_outputs(compressed_prefix,method,fields)
                             continue
-                        decompression_output=run_command([decompress_path]+arguments)
+                        decompression_output=run_command([decompress_path]+arguments+(["-o",decompressed_path] if decompressed_path else []))
                         compression_throughput=parse_field_throughput(compression_output,"compression")
                         decompression_throughput=parse_field_throughput(decompression_output,"decompression")
                         stream_bitrates=parse_mrcz_stream_bitrates(compression_output)
@@ -318,7 +329,7 @@ def run_experiment(tasks,install_dir):
                                 write_csv_item(throughput_path,throughput_row,
                                     f"{csv_method_name} Decompression Throughput",decompression_throughput[field])
                         if cleanup_after_each_test:
-                            cleanup_test_outputs(data_path,method,fields)
+                            cleanup_test_outputs(compressed_prefix,method,fields)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description="默认依次编译、安装MRCZ，再运行configs目录中的实验配置，编译和安装都可以单独关掉",allow_abbrev=False)

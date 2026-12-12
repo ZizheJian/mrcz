@@ -20,7 +20,7 @@ namespace mrcz
     void decompress_field_and_evaluate(param_class<T> &params,const string &field,DecompressField decompress_field)
     {
         double br=0,cr=0,max_err=0,mse=0,psnr=0;
-        string compressed_path=params.data_path+"_"+field+"."+params.method;
+        string compressed_path=compressed_path_prefix(params)+"_"+field+"."+params.method;
         ifstream compressed_file(compressed_path,ios::binary);
         if (!compressed_file)
             throw runtime_error("无法打开压缩文件: "+compressed_path);
@@ -184,9 +184,9 @@ namespace mrcz
         for (auto &field:params.fields_to_process)
         {
             printf("Field= %s\n",field.c_str());
-            ifstream compressed_file(params.data_path+"_"+field+"."+params.method,ios::binary);
+            ifstream compressed_file(compressed_path_prefix(params)+"_"+field+"."+params.method,ios::binary);
             if (!compressed_file)
-                throw runtime_error("无法打开压缩文件: "+params.data_path+"_"+field+"."+params.method);
+                throw runtime_error("无法打开压缩文件: "+compressed_path_prefix(params)+"_"+field+"."+params.method);
             uint8_t compressed_word_size=0;
             compressed_file.read(reinterpret_cast<char*>(&compressed_word_size),1);
             if constexpr (is_same_v<T,float>)
@@ -208,6 +208,11 @@ namespace mrcz
     void decompress_file(param_class<T> &params,DecompressField decompress_field)
     {
         validate_common_params(params);
+        if (params.data_path.empty() and params.compressed_prefix.empty())
+            throw runtime_error("解压时必须用-z给出压缩文件的路径前缀，或者用-i给出原始文件");
+        if (params.format=="mfem" and params.data_path.empty())
+            throw runtime_error("MFEM格式解压时也要用-i给出原始文件，用来构造GridFunction的有限元空间");
+        create_parent_directory(decompressed_file_path(params));
         if (params.method.empty())
             params.method="MRCZ";
         params.all_fields_to_process=params.fields_to_process.empty();

@@ -113,7 +113,7 @@ namespace mrcz
     {
         if (task!="compress")
             return;
-        ofstream header_file(params.data_path+"_header.mrcz");
+        ofstream header_file(compressed_path_prefix(params)+"_header.mrcz");
         header_file<<params.header.original_header<<"DofNum="<<params.header.dof_num<<"\n";
     }
 

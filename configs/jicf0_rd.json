@@ -11,7 +11,7 @@
       "method_list":["MRCZ","FDWZ","SZ3-4D","SZ2-3D-fused","QoZ-4D","ZFP-3D-fused","SPERR-2D"],
       "max_cpus_list":[128],
       "partition_num":128,
-      "csv_path":"results/RD/jicf0"
+      "csv_dir":"results/RD/jicf0"
     }
   ]
 }

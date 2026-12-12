@@ -95,18 +95,33 @@ namespace mrcz
             throw runtime_error("不支持的word size: "+to_string(word_size));
     }
 
-    // 压缩时从原始数据文件读header，解压时从压缩时保存的<input>_header.mrcz读
+    // 压缩文件、header、element map和element范围的路径前缀：给了-z时是它，否则是原始文件的路径
+    template<typename T>
+    string compressed_path_prefix(const param_class<T> &params)
+    {
+        return params.compressed_prefix.empty()?params.data_path:params.compressed_prefix;
+    }
+
+    // path所在的目录不存在时先创建
+    inline void create_parent_directory(const string &path)
+    {
+        filesystem::path parent=filesystem::path(path).parent_path();
+        if (!parent.empty())
+            filesystem::create_directories(parent);
+    }
+
+    // 压缩时从原始数据文件读header，解压时从压缩时保存的<前缀>_header.mrcz读
     template<typename T>
     string header_input_path(const param_class<T> &params,const string &task)
     {
-        return task=="compress"?params.data_path:params.data_path+"_header.mrcz";
+        return task=="compress"?params.data_path:compressed_path_prefix(params)+"_header.mrcz";
     }
 
     // 压缩时给了-elements，就把压缩的element范围按[begin,end)写在这个文件里
     template<typename T>
     string element_range_path(const param_class<T> &params)
     {
-        return params.data_path+"_element_range.mrcz";
+        return compressed_path_prefix(params)+"_element_range.mrcz";
     }
 
     // 压缩时调用。给了-elements就写<input>_element_range.mrcz。没给时压缩整个文件，删掉以前压缩一部分element时留下的这个文件
@@ -163,7 +178,7 @@ namespace mrcz
     template<typename T>
     string decompressed_file_path(const param_class<T> &params)
     {
-        return params.data_path+"."+params.method+".bin";
+        return params.decompressed_path.empty()?compressed_path_prefix(params)+"."+params.method+".bin":params.decompressed_path;
     }
 
     // 返回不能生成解压文件的原因，能生成时返回空字符串。NekRS和Nektar++的解压文件可以只包含所选的field和element，MFEM的gf文件必须包含全部element

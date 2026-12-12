@@ -35,7 +35,7 @@
         "tiled-coefficient-transpose": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig8/rd/DLT_GLL"
+      "csv_dir": "results/fig8/rd/DLT_GLL"
     },
     {
       "name": "pb0_fig8_rd_DLT_uniform",
@@ -71,7 +71,7 @@
         "tiled-coefficient-transpose": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig8/rd/DLT_uniform"
+      "csv_dir": "results/fig8/rd/DLT_uniform"
     },
     {
       "name": "pb0_fig8_rd_DChT_GLL",
@@ -107,7 +107,7 @@
         "tiled-coefficient-transpose": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig8/rd/DChT_GLL"
+      "csv_dir": "results/fig8/rd/DChT_GLL"
     },
     {
       "name": "pb0_fig8_rd_DChT_uniform",
@@ -143,7 +143,7 @@
         "tiled-coefficient-transpose": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig8/rd/DChT_uniform"
+      "csv_dir": "results/fig8/rd/DChT_uniform"
     },
     {
       "name": "pb0_fig8_rd_DCT_GLL",
@@ -179,7 +179,7 @@
         "tiled-coefficient-transpose": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig8/rd/DCT_GLL"
+      "csv_dir": "results/fig8/rd/DCT_GLL"
     },
     {
       "name": "pb0_fig8_rd_DCT_uniform",
@@ -215,7 +215,7 @@
         "tiled-coefficient-transpose": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig8/rd/DCT_uniform"
+      "csv_dir": "results/fig8/rd/DCT_uniform"
     },
     {
       "name": "pb0_fig8_rd_DST_uniform",
@@ -251,7 +251,7 @@
         "tiled-coefficient-transpose": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig8/rd/DST_uniform"
+      "csv_dir": "results/fig8/rd/DST_uniform"
     }
   ]
 }

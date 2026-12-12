@@ -32,7 +32,7 @@
         "analyze-mrcz-stream-sizes": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig9/stream_breakdown/DLT_GLL"
+      "csv_dir": "results/fig9/stream_breakdown/DLT_GLL"
     },
     {
       "name": "pb0_fig9_stream_breakdown_DChT_GLL",
@@ -65,7 +65,7 @@
         "analyze-mrcz-stream-sizes": true,
         "compute-precision": "auto"
       },
-      "csv_path": "results/fig9/stream_breakdown/DChT_GLL"
+      "csv_dir": "results/fig9/stream_breakdown/DChT_GLL"
     }
   ]
 }

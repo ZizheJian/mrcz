@@ -84,8 +84,8 @@ namespace mrcz
         auto &doc=*params.header.header_doc;
         if (task=="compress")
         {
-            if (doc.SaveFile((params.data_path+"_header.mrcz").c_str())!=tinyxml2::XML_SUCCESS)
-                throw runtime_error("无法写入header: "+params.data_path+"_header.mrcz");
+            if (doc.SaveFile((compressed_path_prefix(params)+"_header.mrcz").c_str())!=tinyxml2::XML_SUCCESS)
+                throw runtime_error("无法写入header: "+compressed_path_prefix(params)+"_header.mrcz");
             return;
         }
         // 解压文件只保留所选的element和field：删掉范围外的Piece，以及剩下的Piece中没选的DataArray
