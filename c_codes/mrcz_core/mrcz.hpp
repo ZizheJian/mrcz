@@ -157,7 +157,7 @@ namespace mrcz
 
             // MRCZ量化
             void quantize_and_overwrite_array(T *data,int32_t *qb,uint32_t size,T eb,T inv_2_eb);
-            void quantize_array(T *pred,T *truth,int32_t *qb,uint32_t size,T inv_2_eb);
+            void quantize_array(T *pred,T *truth,int32_t *qb,uint32_t size,double inv_2_eb);
 
             // 由输入误差（ABS或REL）和field的值域，计算这个field的绝对误差和相对误差
             void set_error_bounds(const string &field,T data_range)
@@ -172,6 +172,21 @@ namespace mrcz
                     rel_eb[field]=input_eb;
                     abs_eb[field]=input_eb*data_range;
                 }
+            }
+
+            // MRCZ和FDWZ量化残差用的误差界，比abs_eb略小。量化和重建都用double算，用float计算时也是，重建值只在最后存成文件的精度时舍入一次，
+            // 最多半个精度单位，double计算本身也有很小的舍入。把这两部分留出来，存下来的值才不超过abs_eb。
+            // double舍入的余量假设|预测值-原值|不超过重建值最大绝对值的16倍
+            double quantization_eb(const string &field)
+            {
+                double eb=abs_eb[field];
+                double max_abs=max(fabs(double(data_range_min[field])),fabs(double(data_range_max[field])))+eb; // 重建值的最大绝对值
+                double output_half_spacing=ldexp(1.0,ilogb(max_abs)-(header.word_size==4?24:53));
+                double compute_margin=64*numeric_limits<double>::epsilon()*max_abs;
+                eb-=output_half_spacing+compute_margin;
+                if (eb<=0)
+                    throw runtime_error("field "+field+"的误差界"+to_string(abs_eb[field])+"小于输出精度能保证的范围");
+                return eb;
             }
 
             void default_init()

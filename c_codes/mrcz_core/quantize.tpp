@@ -13,11 +13,11 @@ namespace mrcz
         }
     }
 
-    // 量化残差：qb=round((pred-truth)/(2*eb))
+    // 量化残差：qb=round((pred-truth)/(2*eb))，用double算，见quantization_eb
     template<typename T>
-    inline void param_class<T>::quantize_array(T *pred,T *truth,int32_t *qb,uint32_t size,T inv_2_eb)
+    inline void param_class<T>::quantize_array(T *pred,T *truth,int32_t *qb,uint32_t size,double inv_2_eb)
     {
         for (uint32_t i=0;i<size;i++)
-            qb[i]=static_cast<int32_t>(round((pred[i]-truth[i])*inv_2_eb));
+            qb[i]=static_cast<int32_t>(round((double(pred[i])-double(truth[i]))*inv_2_eb));
     }
 }

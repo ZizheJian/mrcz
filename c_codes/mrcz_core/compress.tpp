@@ -22,7 +22,9 @@ namespace mrcz
     {
         T data_min=params.data_range_min[field],data_max=params.data_range_max[field];
         T constant_value=midpoint(data_min,data_max);
-        T constant_max_error=max(constant_value-data_min,data_max-constant_value);
+        // 常数值存成文件的精度后，和最小值、最大值之差就是最大误差。float数据与float常数值之差在double里是精确的
+        double stored_constant=params.header.word_size==4?double(float(constant_value)):double(constant_value);
+        double constant_max_error=max(stored_constant-double(data_min),double(data_max)-stored_constant);
         bool use_constant_compression=params.if_constant_compression and constant_max_error<=params.abs_eb[field];
         if (use_constant_compression)
             printf("Field %s is compressed as constant: value=%.*e, max possible error=%.*e\n",field.c_str(),numeric_limits<T>::max_digits10,static_cast<double>(constant_value),numeric_limits<T>::max_digits10,static_cast<double>(constant_max_error));

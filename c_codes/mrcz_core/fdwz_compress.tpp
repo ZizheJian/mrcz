@@ -41,24 +41,23 @@ namespace mrcz
     };
 
     // INT32_MIN作为unpredictable标记；量化后的QB无法放入int32时原值无损保存。
+    // 量化和重建都用double算，重建值只在存回T时舍入一次，和解压时的recover_value相同，见quantization_eb
     template<bool check_qb_range,typename T>
-    inline int32_t fdwz_quantize_or_save_unpredictable(T &value,T prediction,T abs_eb,T inv_2_eb,vector<T> &unpredictable)
+    inline int32_t fdwz_quantize_or_save_unpredictable(T &value,T prediction,double abs_eb,double inv_2_eb,vector<T> &unpredictable)
     {
-        T scaled=(prediction-value)*inv_2_eb;
-        T rounded=round(scaled);
+        double rounded=round((double(prediction)-double(value))*inv_2_eb);
         if constexpr(!check_qb_range)
         {
             int32_t qb=static_cast<int32_t>(rounded);
-            value=prediction-qb*2*abs_eb;
+            value=T(double(prediction)-2*abs_eb*qb);
             return qb;
         }
         else
         {
-            long double rounded_bound=static_cast<long double>(rounded);
-            if(rounded_bound>=-static_cast<long double>(numeric_limits<int32_t>::max()) and rounded_bound<=static_cast<long double>(numeric_limits<int32_t>::max()))
+            if(rounded>=-double(numeric_limits<int32_t>::max()) and rounded<=double(numeric_limits<int32_t>::max()))
             {
                 int32_t qb=static_cast<int32_t>(rounded);
-                value=prediction-qb*2*abs_eb;
+                value=T(double(prediction)-2*abs_eb*qb);
                 return qb;
             }
         }
@@ -68,7 +67,7 @@ namespace mrcz
 
     // 根据field值域、ABS EB和全部候选stencil权重估计预测误差QB上界；无法证明int32安全时改为逐点检查。角点相对零量化，因此始终逐点检查。
     template<typename T>
-    bool fdwz_residual_qb_range_is_safe(T data_min,T data_max,T abs_eb,const vector<fdwz_prediction_plan<T>> &plans)
+    bool fdwz_residual_qb_range_is_safe(T data_min,T data_max,double abs_eb,const vector<fdwz_prediction_plan<T>> &plans)
     {
         long double lower=data_min,upper=data_max,range=upper-lower,max_abs=max(abs(lower),abs(upper));
         long double epsilon=numeric_limits<T>::epsilon();
@@ -89,12 +88,12 @@ namespace mrcz
     // 在抽样element上执行预测、量化、Huffman和Zstd，以最终字节数评价一个候选plan。
     template<typename T>
     uint64_t fdwz_sample_compressed_size(vector<T> &original_sample,uint32_t n012,const vector<uint32_t> &corner_positions,const fdwz_prediction_plan<T> &plan,
-        const vector<uint32_t> &residual_group_offsets,uint32_t huffman_tree_num,T abs_eb,unsigned char configuration,fdwz_sampling_workspace<T> &workspace)
+        const vector<uint32_t> &residual_group_offsets,uint32_t huffman_tree_num,double abs_eb,unsigned char configuration,fdwz_sampling_workspace<T> &workspace)
     {
         uint64_t sample_num=original_sample.size()/n012;
         uint32_t corner_num=corner_positions.size();
         uint32_t residual_num=n012-corner_num;
-        T inv_2_eb=1/(2*abs_eb);
+        double inv_2_eb=1/(2*abs_eb);
         // 预测会原地写入重构值；每个候选plan必须从完全相同的原始sample开始。
         auto &sample=workspace.sample;
         sample=original_sample;
@@ -176,14 +175,14 @@ namespace mrcz
     // partition_prediction_error_bins只在统计tree分布时写入，否则可以和partition_qb相同。
     template<bool check_residual_qb_range,bool analyze_tree_distributions,typename T,typename Timer>
     uint64_t fdwz_compress_partition(mrcz::param_class<T> &params,uint64_t partition_id,const fdwz_layout<T> &layout,const vector<fdwz_stencil<T>> &prediction_stencils,
-        T abs_eb,unsigned char plan_id,int32_t *partition_qb,int32_t *partition_prediction_error_bins,Timer &timer)
+        double abs_eb,unsigned char plan_id,int32_t *partition_qb,int32_t *partition_prediction_error_bins,Timer &timer)
     {
         auto &partition=params.partitions[partition_id];
         auto &data=params.data;
         uint32_t n012=layout.n012,corner_num=layout.corner_num,residual_num=layout.residual_num,huffman_tree_num=layout.huffman_tree_num;
         auto &corner_positions=layout.corner_positions;
         auto &residual_group_offsets=layout.residual_group_offsets;
-        T inv_2_eb=1/(2*abs_eb);
+        double inv_2_eb=1/(2*abs_eb);
         uint64_t begin_index=partition.begin_index,end_index=partition.end_index,element_num=end_index-begin_index;
         array<uint64_t,6> tree_offsets=layout.tree_offsets(element_num);
         timer.start(partition_id);
@@ -437,7 +436,7 @@ namespace mrcz
     // 三种方式都使用量化前的原始值，目标集合相同：全部非pivot element中的非角点。必须在压缩线程团队内、正式压缩覆盖data之前调用。
     template<typename T>
     void fdwz_analyze_prediction_locality(mrcz::param_class<T> &params,const string &field,const fdwz_layout<T> &layout,const vector<unsigned char> &selected_order_ids,
-        const vector<vector<fdwz_stencil<T>>> &element_index_stencils,T abs_eb,fdwz_prediction_error_statistics &element_local,fdwz_prediction_error_statistics &element_index,fdwz_prediction_error_statistics &shuffled_element_index)
+        const vector<vector<fdwz_stencil<T>>> &element_index_stencils,double abs_eb,fdwz_prediction_error_statistics &element_local,fdwz_prediction_error_statistics &element_index,fdwz_prediction_error_statistics &shuffled_element_index)
     {
         auto &partitions=params.partitions;
         auto &data=params.data;
@@ -532,7 +531,7 @@ namespace mrcz
         auto &header=params.header;
         auto &partitions=params.partitions;
         auto &data=params.data;
-        T abs_eb=params.abs_eb[field];
+        double abs_eb=params.quantization_eb(field); // 量化用的误差界，留出了舍入的余量
         if(params.fdwz_sample_interval==0)
             throw runtime_error("FDWZ sampling interval必须为正整数");
         // 与SZ3计时口径一致，总压缩时间包含内部工作区分配、plan生成、决策、预测量化和无损压缩。

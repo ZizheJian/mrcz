@@ -11,7 +11,7 @@ namespace mrcz
     // 解压一个partition。huffman_bs指向plan id之后的Huffman数据，unpredictable原值紧跟在Huffman数据之后，到huffman_bs_end结束。
     template<typename T,typename Timer>
     void fdwz_decompress_partition(mrcz::param_class<T> &params,uint64_t partition_id,const fdwz_layout<T> &layout,const vector<fdwz_stencil<T>> &prediction_stencils,
-        const vector<uint32_t> &residual_group_ids,const vector<uint32_t> &residual_group_local_ids,T abs_eb,const unsigned char *huffman_bs,const unsigned char *huffman_bs_end,Timer &timer)
+        const vector<uint32_t> &residual_group_ids,const vector<uint32_t> &residual_group_local_ids,double abs_eb,const unsigned char *huffman_bs,const unsigned char *huffman_bs_end,Timer &timer)
     {
         auto &partition=params.partitions[partition_id];
         auto &decompressed_data=params.decompressed_data;
@@ -54,7 +54,7 @@ namespace mrcz
                 unpredictable_values+=sizeof(T);
                 return value;
             }
-            return prediction-2*abs_eb*qb;
+            return T(double(prediction)-2*abs_eb*qb); // 用double重建，只在存成T时舍入一次，和压缩时相同
         };
         for(uint64_t i=begin_index;i<end_index;i++)
         {
@@ -129,7 +129,7 @@ namespace mrcz
     {
         auto &header=params.header;
         auto &partitions=params.partitions;
-        T abs_eb=params.abs_eb[field];
+        double abs_eb=params.quantization_eb(field); // 量化用的误差界，和压缩时相同
         params.decompressed_data.resize(partitions.back().end_index*header.element_size); // 只解压一部分partition时，输出只包含这些partition
         // 与其他backend一致，输出数组分配不计时；总解压时间包含hierarchy、plan生成、无损解压和预测重构。
         double start_time=omp_get_wtime();

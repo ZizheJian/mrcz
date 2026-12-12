@@ -21,10 +21,10 @@ namespace mrcz
         auto &inv_L0=inv_L[0];
         auto &inv_L1=inv_L[1];
         auto &inv_L2=inv_L[2];
-        T abs_eb=this->abs_eb[field];
-        T coeff_eb=abs_eb*coeff_eb_scale;
+        T coeff_eb=this->abs_eb[field]*coeff_eb_scale;
+        double abs_eb=quantization_eb(field); // 残差量化用的误差界，留出了舍入的余量
         T inv_2_coeff_eb=1/(2*coeff_eb);
-        T inv_2_eb=1/(2*abs_eb);
+        double inv_2_eb=1/(2*abs_eb);
         enum {forward_phase,coeff_quant_phase,inverse_phase,residual_quant_phase,coeff_huffman_phase,residual_huffman_phase,zstd_phase};
         phase_timer<measure_phase_time,7> timer({"forward","coefficient quantization","inverse","residual quantization","coefficient Huffman","residual Huffman","Zstd"},partitions.size());
         vector<uint64_t> coeff_zstd_bytes_by_partition(if_analyze_mrcz_stream_sizes?partitions.size():0,0),residual_zstd_bytes_by_partition(if_analyze_mrcz_stream_sizes?partitions.size():0,0);

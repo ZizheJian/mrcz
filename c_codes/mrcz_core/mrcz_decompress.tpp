@@ -18,8 +18,8 @@ namespace mrcz
         auto &inv_L0=inv_L[0];
         auto &inv_L1=inv_L[1];
         auto &inv_L2=inv_L[2];
-        T abs_eb=this->abs_eb[field];
-        T coeff_eb=abs_eb*coeff_eb_scale;
+        T coeff_eb=this->abs_eb[field]*coeff_eb_scale;
+        double abs_eb=quantization_eb(field); // 残差量化用的误差界，和压缩时相同
         decompressed_data.resize(partitions.back().end_index*n012); // 只解压一部分partition时，输出只包含这些partition
         enum {zstd_phase,coeff_huffman_phase,residual_huffman_phase,coeff_reconstruct_phase,inverse_phase,residual_reconstruct_phase};
         phase_timer<measure_phase_time,6> timer({"Zstd","coefficient Huffman","residual Huffman","coefficient reconstruction","inverse","residual reconstruction"},partitions.size());
@@ -78,7 +78,7 @@ namespace mrcz
                 inverse_transform(temp_element1,temp_element2,n0,n1,n2,n12,n012,inv_L0,inv_L1,inv_L2);
                 timer.end_phase(partition_id,inverse_phase);
                 for (uint32_t j=0;j<n012;j++)
-                    element[j]=temp_element2[j]-element_err_qb[j]*2*abs_eb;
+                    element[j]=T(double(temp_element2[j])-2*abs_eb*element_err_qb[j]); // 用double重建，只在存成T时舍入一次
                 timer.end_phase(partition_id,residual_reconstruct_phase);
             }
         }
