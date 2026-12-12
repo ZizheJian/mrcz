@@ -1,7 +1,13 @@
-import argparse,csv,hashlib,os
+import argparse,csv,hashlib,os,sys
 from nekrs_file import NekrsFile
 
 PROJECT_ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:sys.path.insert(0,PROJECT_ROOT)
+from third_party.experiment_launcher.py_codes.experiment_launcher import job_command_from_argv,submit_slurm_job
+# 加--submit时提交成Slurm作业的资源、账户和日志位置
+SLURM={"partition":"shared","cpus":1,"time":"00:15:00"}
+SLURM_ACCOUNT="cis240669"
+SLURM_LOG_PATH=os.path.join(PROJECT_ROOT,"results/end_to_end/slurm-%x-%j.out")
 DEFAULT_OUTPUT_ROOT="/anvil/projects/x-cis240192/x-zjian1-in-cis240192/unstructured-data/direct_transfer"
 DATASETS={
     "pb0":{"source":"/anvil/projects/x-cis240192/x-zjian1-in-cis240192/element-data/hyuan/pb0.f00001","fields":["UX","UY","UZ","P","T"]},
@@ -14,6 +20,8 @@ def parse_args():
     parser.add_argument("--output-root",default=DEFAULT_OUTPUT_ROOT)
     parser.add_argument("--overwrite",action="store_true")
     parser.add_argument("--dry-run",action="store_true")
+    parser.add_argument("--submit",action="store_true",
+                        help="当前机器上什么都不做，把去掉--submit的同一条命令提交成Slurm作业。日志写到results/end_to_end")
     return parser.parse_args()
 
 # 每个field的字节数，以及每个field在文件中所在数据块的起点和它是块中第几个分量（标量为None）
@@ -70,6 +78,9 @@ def write_manifest(manifest):
 
 def main():
     args=parse_args()
+    if args.submit:
+        submit_slurm_job(job_command_from_argv(),SLURM,job_name="mrcz-direct-data",output_path=SLURM_LOG_PATH,account=SLURM_ACCOUNT)
+        return
     selected=list(DATASETS) if args.dataset=="all" else [args.dataset]
     manifest=[]
     for dataset_name in selected:

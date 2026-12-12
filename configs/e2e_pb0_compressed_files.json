@@ -1,4 +1,5 @@
 {
+  "slurm":{"partition":"shared","cpus":64,"time":"00:30:00"},
   "tasks":[
     {
       "name":"e2e_pb0_compressed_files",

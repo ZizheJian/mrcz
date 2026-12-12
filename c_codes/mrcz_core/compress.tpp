@@ -130,6 +130,11 @@ namespace mrcz
         if (params.data_path.empty())
             throw runtime_error("压缩时必须用-i给出原始文件");
         create_parent_directory(compressed_path_prefix(params));
+        // FDWZ tree分布按field追加写入。每次运行开始时先清空，文件里只有这一次运行的各个field
+        if (params.if_analyze_fdwz_tree_distributions)
+            for (const string &path:{params.fdwz_tree_qb_distribution_path,params.fdwz_tree_prediction_error_distribution_path})
+                if (!path.empty())
+                    ofstream(path,ios::trunc);
         params.all_fields_to_process=params.fields_to_process.empty();
         read_header(params,"compress");
         validate_fields_in_file(params);

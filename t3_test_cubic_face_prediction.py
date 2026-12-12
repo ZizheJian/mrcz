@@ -3,9 +3,11 @@
 # 并根据到目标的有符号物理距离计算cubic Lagrange权重；沿面预测分别沿两个
 # reference-space方向使用左右各两个点，并将两个方向的误差合并统计。
 
+import argparse
 import csv
 import os
 import numpy as np
+from third_party.experiment_launcher.py_codes.experiment_launcher import job_command_from_argv,submit_slurm_job
 from py_funcs.element_geometry import FACE_AXIS_AND_SIDE,corner_point_ids,face_center_keys,face_centers,gll_nodes
 from py_funcs.nekrs_file import NekrsFile
 
@@ -17,6 +19,10 @@ neighbor_scan_chunk_size=20000
 field_range_chunk_size=20000
 face_center_tolerance=1e-7 # 面心取整的步长，取整后相同的两个面认为是同一个面
 result_directory="results/prediction_locality/P"
+# 加--submit时提交成Slurm作业的资源、账户和日志位置
+slurm={"partition":"shared","cpus":1,"time":"00:20:00"}
+slurm_account="cis240669"
+slurm_log_path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"results/prediction_locality/slurm-%x-%j.out")
 entropy_relative_eb=1e-4
 
 # 打开NekRS文件，返回文件对象、坐标和要测试的field
@@ -274,4 +280,10 @@ def run_experiment():
     write_results(rows,os.path.join(result_directory,result_name))
 
 if __name__=="__main__":
-    run_experiment()
+    parser=argparse.ArgumentParser(description="在pb0的共享面上比较跨element与沿共享面的cubic预测",allow_abbrev=False)
+    parser.add_argument("--submit",action="store_true",
+                        help="当前机器上什么都不做，把去掉--submit的同一条命令提交成Slurm作业。日志写到results/prediction_locality")
+    if parser.parse_args().submit:
+        submit_slurm_job(job_command_from_argv(),slurm,job_name="face-entropy",output_path=slurm_log_path,account=slurm_account)
+    else:
+        run_experiment()

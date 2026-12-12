@@ -1,4 +1,5 @@
 {
+  "slurm":{"partition":"shared","cpus":128,"time":"00:30:00"},
   "tasks":[
     {
       "name":"e2e_jicf0_compressed_files",
