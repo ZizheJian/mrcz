@@ -131,7 +131,7 @@ def extra_parameter_arguments(extra_parameters):
 # compressed_dir：存放压缩文件和header、element map等元数据文件的文件夹，没写时是数据文件所在的文件夹。
 #   t1把<compressed_dir>/<数据文件名>作为-z传给两个程序，程序再在后面加上_<field>.<方法>、_header.mrcz等后缀。
 #   同时处理同一个数据文件的几个作业各用一个文件夹，文件才不会互相覆盖
-# decompressed_dir：存放解压文件的文件夹，没写时是数据文件所在的文件夹。
+# decompressed_dir：存放解压文件的文件夹，没写时和compressed_dir相同。
 #   解压文件是<decompressed_dir>/<数据文件名>.<方法>.bin，作为-o传给解压程序
 # prediction_locality_csv_path：写了时把三种预测方式的比较写到这个CSV，见parse_fdwz_prediction_locality。
 # 需要用FDWZ-ablation，并在extra_parameters里打开analyze-fdwz-prediction-locality，否则程序不打印这些结果，写CSV时会报错
@@ -253,8 +253,9 @@ def run_experiment(tasks,install_dir):
         extra_parameters=task.get("extra_parameters") or {}
         csv_dir=task.get("csv_dir")
         data_name=os.path.basename(data_path)
-        compressed_prefix=os.path.join(task.get("compressed_dir",os.path.dirname(data_path)),data_name)
-        decompressed_dir=task.get("decompressed_dir",os.path.dirname(data_path))
+        compressed_dir=task.get("compressed_dir",os.path.dirname(data_path))
+        compressed_prefix=os.path.join(compressed_dir,data_name)
+        decompressed_dir=task.get("decompressed_dir",compressed_dir)
         prediction_locality_csv_path=task.get("prediction_locality_csv_path")
         compression_only=task.get("compression_only",False)
         trials=task.get("trials",1)
